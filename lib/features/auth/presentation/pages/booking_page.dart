@@ -1,1461 +1,1342 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_theme.dart';
+import 'payment_success_page.dart';
 
-enum _TableStatus { available, soon, busy }
-
-class _TableItem {
-  final String id;
-  final String name;
-  final String category;
-  final String badge;
-  final String room;
-  final String tag;
-  final _TableStatus status;
-  final String statusLabel;
-  final String actionLabel;
-  final String description;
-  final List<String> features;
-  final String size;
-  final int price;
-
-  const _TableItem({
-    required this.id,
-    required this.name,
-    required this.category,
-    required this.badge,
-    required this.room,
-    required this.tag,
-    required this.status,
-    required this.statusLabel,
-    required this.actionLabel,
-    required this.description,
-    required this.features,
-    required this.size,
-    required this.price,
-  });
+// ============================================================
+//  WARNA (samakan dengan AppTheme kamu bila perlu)
+// ============================================================
+class _C {
+  static const blue = Color(0xFF1B1FD8);
+  static const navy = Color(0xFF0F1B4D);
+  static const bg = Color(0xFFF1F1FA);
+  static const lavender = Color(0xFFE4E5FB);
+  static const lavenderSoft = Color(0xFFF0F0FF);
+  static const field = Color(0xFFF1F1F7);
+  static const line = Color(0xFFE3E6F2);
+  static const muted = Color(0xFF6B7194);
+  static const faint = Color(0xFFB4B8CC);
+  static const red = Color(0xFFC62828);
+  static const redSoft = Color(0xFFFDE8E8);
+  static const green = Color(0xFF1E8E3E);
+  static const felt = Color(0xFF0E2A22);
 }
 
-class _MapTile {
-  final String code;
-  final String? tableId;
-  final _TableStatus status;
+const _shadow = [
+  BoxShadow(color: Color(0x141B1FD8), blurRadius: 18, offset: Offset(0, 6)),
+];
 
-  const _MapTile(this.code, this.tableId, this.status);
+// ============================================================
+//  DATA (dummy — nanti bisa diganti data API)
+// ============================================================
+enum _Kat { vip, reguler, snooker }
+
+class _Meja {
+  final String no, nama, label, desc;
+  final _Kat kat;
+  final int harga;
+  final List<String> tags;
+  final String? selesai; // jika tidak null → sedang digunakan
+  const _Meja(this.no, this.nama, this.kat, this.label, this.harga, this.desc,
+      this.tags,
+      {this.selesai});
+  bool get busy => selesai != null;
 }
 
+const _daftarMeja = [
+  _Meja('01', 'Rasson Ox 9ft', _Kat.vip, 'VIP ROOM A', 85000,
+      'Ruang privat ber-AC dengan sofa mewah & karaoke system',
+      ['Cloth Simonis 860 Blue', 'Aramith Pro Balls', 'Private Restroom']),
+  _Meja('02', 'Diamond Pro-Am 9ft', _Kat.reguler, 'REGULAR OPEN', 55000,
+      'Area tengah aula utama, pencahayaan turnamen tanpa bayangan',
+      ['LED Tournament Lamp', 'Master Chalk Included', '9 Feet Standard']),
+  _Meja('03', 'Min Table 9ft', _Kat.reguler, 'REGULAR OPEN', 50000,
+      'Sesi aktif berlangsung. Pilih jam setelah 20:30 WIB', [],
+      selesai: '20:30'),
+  _Meja('04', 'Star Snooker 12ft', _Kat.snooker, 'TOURNAMENT SNOOKER', 110000,
+      'Standar resmi World Snooker Championship dengan heated slate',
+      ['Strachan 6811 Cloth', 'Steel Block Cushions', 'Precision Laser Level']),
+  _Meja('05', 'Aramith Royal 9ft', _Kat.vip, 'VIP ROOM B', 90000,
+      'Ruang privat dengan Smart TV dan sofa kulit untuk grup kecil',
+      ['Cloth Simonis 860', 'Smart TV 55"', 'Private AC']),
+  _Meja('06', 'Predator Black 9ft', _Kat.vip, 'VIP ROOM C', 95000,
+      'Suite premium dengan mini bar dan lampu gantung biru',
+      ['Mini Bar', 'Blue Pendant Lamp', 'Soundproof']),
+  _Meja('07', 'Brunswick Classic 9ft', _Kat.reguler, 'REGULAR OPEN', 55000,
+      'Sisi barat aula, dekat area santai pengunjung', [],
+      selesai: '21:15'),
+  _Meja('08', 'Rasson Arena 9ft', _Kat.reguler, 'REGULAR OPEN', 52000,
+      'Dekat bar barista, cocok untuk main santai bersama teman',
+      ['Simonis 760 Cloth', 'Chalk Included', '9 Feet Standard']),
+  _Meja('09', 'Predator Arena 9ft', _Kat.reguler, 'REGULAR OPEN', 55000,
+      'Sisi timur aula dengan sofa pengunjung dan scoreboard',
+      ['LED Scoreboard', 'Master Chalk Included', '9 Feet Standard']),
+  _Meja('10', 'Diamond Club 9ft', _Kat.reguler, 'REGULAR OPEN', 58000,
+      'Sesi aktif berlangsung. Pilih jam setelah 22:00 WIB', [],
+      selesai: '22:00'),
+  _Meja('11', 'Rasson Classic 9ft', _Kat.reguler, 'REGULAR OPEN', 50000,
+      'Sesi aktif berlangsung. Pilih jam setelah 20:45 WIB', [],
+      selesai: '20:45'),
+  _Meja('12', 'Star Snooker 12ft II', _Kat.snooker, 'TOURNAMENT SNOOKER',
+      105000, 'Meja snooker kedua dengan pencahayaan khusus turnamen',
+      ['Strachan 6811 Cloth', 'Extension Cues', 'Precision Laser Level']),
+];
+
+// jam yang sudah penuh (mock) untuk hari ini
+const _penuhHariIni = {
+  '01': {18},
+  '02': {19, 20},
+  '04': {17},
+};
+
+class _Dur {
+  final int jam, pct;
+  final String label, tag;
+  final int style; // 0 biasa, 1 badge, 2 merah, 3 biru
+  const _Dur(this.jam, this.label, this.tag, this.pct, this.style);
+}
+
+const _durasiOpsi = [
+  _Dur(1, '1 Jam', 'Reguler', 0, 0),
+  _Dur(2, '2 Jam', 'Hemat 10%', 10, 1),
+  _Dur(3, '3 Jam', 'Free 1 Minuman', 0, 2),
+  _Dur(4, 'Paket 4 Jam', 'Paket Malam', 15, 3),
+];
+
+const _jamMulai = [17, 18, 19, 20, 21, 22, 23, 24];
+const _jamTutup = 26; // 02:00
+
+const _cabang = [
+  ('Billiardz Senayan, Lt. 3', '1.2 km'),
+  ('Billiardz Kemang', '5.8 km'),
+  ('Billiardz Kelapa Gading', '14 km'),
+];
+
+const _alamatCabang = [
+  'Jl. Asia Afrika Kav. 8, Gelora, Jakarta Pusat',
+  'Jl. Kemang Raya No. 21, Jakarta Selatan',
+  'Boulevard Raya Blok A, Kelapa Gading, Jakarta Utara',
+];
+const _saldoBilliardzPay = 250000; // saldo contoh (mock)
+
+const _hariPendek = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const _hariPanjang = [
+  'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'
+];
+const _bulan = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus',
+  'September', 'Oktober', 'November', 'Desember'
+];
+
+String _rp(int v) =>
+    'Rp ${v.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.')}';
+String _rb(int v) => 'Rp ${(v / 1000).round()}rb';
+String _jam(int h) => '${(h % 24).toString().padLeft(2, '0')}:00';
+
+enum _Slot { ok, lewat, penuh, tutup }
+
+// ============================================================
+//  HALAMAN BOOKING
+// ============================================================
 class BookingPage extends StatefulWidget {
-  const BookingPage({super.key});
-
+  /// Nomor meja yang langsung terpilih, contoh: '04'
+  final String? mejaAwal;
+  const BookingPage({super.key, this.mejaAwal});
   @override
   State<BookingPage> createState() => _BookingPageState();
 }
 
 class _BookingPageState extends State<BookingPage> {
-  static const int _durationHours = 2;
-  static const int _availableCount = 10;
-  static const int _soonCount = 2;
-  static const int _busyCount = 2;
-  static const Color _lavender = Color(0xFFEEF0FF);
+  late final DateTime _today;
+  late final List<DateTime> _dates;
 
-  int _selectedDate = 0;
-  int _selectedTime = 0;
-  int _selectedCategory = 0;
-  int _bottomNavIndex = 1;
-  bool _isGrid = false;
-  String _selectedTableId = '01';
-  String _query = '';
-
-  final List<String> _dayLabels = ['HARI INI', 'BESOK', 'LUSA'];
-  final List<String> _dayDates = ['24 Okt', '25 Okt', '26 Okt'];
-  final List<String> _dayInfo = ['10 Meja', '14 Meja', '12 Meja'];
-
-  final List<String> _timeLabels = [
-    'Main Sekarang (19:30)',
-    '20:00 WIB',
-    '21:00 WIB',
-    '22:00 WIB',
-  ];
-
-  final List<String> _categoryLabels = [
-    'Semua (14)',
-    'VIP Room (4)',
-    'Regular (6)',
-    'Snooker (4)',
-  ];
-  final List<String> _categoryKeys = ['', 'VIP', 'REGULER', 'SNOOKER'];
-
-  final List<_MapTile> _vipTiles = const [
-    _MapTile('01', '01', _TableStatus.available),
-    _MapTile('05', null, _TableStatus.available),
-    _MapTile('06', null, _TableStatus.available),
-    _MapTile('07', null, _TableStatus.busy),
-  ];
-
-  final List<_MapTile> _hallTiles = const [
-    _MapTile('T-02', '02', _TableStatus.available),
-    _MapTile('T-03', '03', _TableStatus.soon),
-    _MapTile('SNK-04', '04', _TableStatus.available),
-    _MapTile('T-08', null, _TableStatus.available),
-    _MapTile('T-09', null, _TableStatus.available),
-  ];
-
-  final List<_TableItem> _tables = const [
-    _TableItem(
-      id: '01',
-      name: 'Meja 01 • Rasson Ox 9ft',
-      category: 'VIP',
-      badge: 'VIP SUITE',
-      room: 'VIP A',
-      tag: 'IoT Ready',
-      status: _TableStatus.available,
-      statusLabel: 'Langsung Main',
-      actionLabel: 'Pilih Meja Ini',
-      description: 'Private Room A • Soundproof & Karaoke',
-      features: ['Simonis 860 Blue', 'Aramith TV Pro', 'Private AC'],
-      size: '9ft Pro',
-      price: 85000,
-    ),
-    _TableItem(
-      id: '02',
-      name: 'Meja 02 • Brunswick Gold Crown',
-      category: 'REGULER',
-      badge: 'REGULER OPEN',
-      room: 'REG',
-      tag: 'Non-Smoking',
-      status: _TableStatus.available,
-      statusLabel: 'Lampu Siap Nyala',
-      actionLabel: 'Pilih Meja Ini',
-      description: 'Main Hall Center • Akses Dekat Barista',
-      features: ['Simonis 860 Blue', 'Master Chalk', 'Scoreboard LED'],
-      size: '9ft Classic',
-      price: 60000,
-    ),
-    _TableItem(
-      id: '03',
-      name: 'Meja 03 • Diamond Pro-America',
-      category: 'REGULER',
-      badge: 'REGULER OPEN',
-      room: 'REG',
-      tag: '',
-      status: _TableStatus.soon,
-      statusLabel: 'Selesai 20:30 WIB (~18 mnt)',
-      actionLabel: 'Antre Sesi 20:30',
-      description: 'Arena Barat • Side Bench Lounger',
-      features: ['Simonis 760', 'Aramith Premier', 'Carbon Cues Ready'],
-      size: '9ft Pro',
-      price: 55000,
-    ),
-    _TableItem(
-      id: '04',
-      name: 'Meja 04 • Star Tournament 12ft',
-      category: 'SNOOKER',
-      badge: 'SNOOKER 12FT',
-      room: 'SNK',
-      tag: 'Heated Slate ON',
-      status: _TableStatus.available,
-      statusLabel: 'Tersedia',
-      actionLabel: 'Pilih Meja Ini',
-      description: 'Khusus Snooker • Ruang Khusus Akustik',
-      features: ['Strachan 6811', 'Steel Block Cushions', 'Extension Cues'],
-      size: '12ft Star',
-      price: 110000,
-    ),
-  ];
-
-  // ---------- Helpers ----------
-
-  _TableItem get _selectedTable =>
-      _tables.firstWhere((t) => t.id == _selectedTableId);
-
-  List<_TableItem> get _filteredTables {
-    final key = _categoryKeys[_selectedCategory];
-    final q = _query.trim().toLowerCase();
-    return _tables.where((t) {
-      final matchCategory = key.isEmpty || t.category == key;
-      final matchQuery = q.isEmpty ||
-          t.name.toLowerCase().contains(q) ||
-          t.category.toLowerCase().contains(q) ||
-          t.badge.toLowerCase().contains(q);
-      return matchCategory && matchQuery;
-    }).toList();
-  }
-
-  String get _startTimeText {
-    if (_selectedTime == 0) return '19:30';
-    return _timeLabels[_selectedTime].replaceAll(' WIB', '');
-  }
-
-  String _rupiah(int value) {
-    final s = value.toString();
-    final buf = StringBuffer();
-    for (var i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
-      buf.write(s[i]);
-    }
-    return 'Rp ${buf.toString()}';
-  }
-
-  void _showMessage(String text) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  void _selectTable(_TableItem table) {
-    if (table.status == _TableStatus.busy) {
-      _showMessage('Meja sedang terisi');
-      return;
-    }
-    setState(() => _selectedTableId = table.id);
-  }
-
-  void _selectFromMap(_MapTile tile) {
-    if (tile.status == _TableStatus.busy) {
-      _showMessage('Meja ${tile.code} sedang terisi');
-      return;
-    }
-    final id = tile.tableId;
-    if (id == null) {
-      _showMessage('Data meja ${tile.code} belum tersedia di daftar');
-      return;
-    }
-    setState(() => _selectedTableId = id);
-  }
-
-  // ---------- Build ----------
+  int _cabangIdx = 0, _day = 0, _durIdx = 1;
+  _Kat? _kategori; // null = semua
+  String _no = '01';
+  int? _mulai = 19;
+  bool _stick = true, _tea = false;
 
   @override
-  Widget build(BuildContext context) {
-    final tables = _filteredTables;
+  void initState() {
+    super.initState();
+    final n = DateTime.now();
+    _today = DateTime(n.year, n.month, n.day);
+    _dates = List.generate(7, (i) => _today.add(Duration(days: i)));
+    if (widget.mejaAwal != null &&
+        _daftarMeja.any((m) => m.no == widget.mejaAwal && !m.busy)) {
+      _no = widget.mejaAwal!;
+    }
+    _validasiJam();
+  }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FC),
-      appBar: _buildAppBar(),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildOutletCard(),
-            const SizedBox(height: 20),
-            _buildScheduleSection(),
-            const SizedBox(height: 16),
-            _buildCategoryRow(),
-            const SizedBox(height: 16),
-            _buildMapCard(),
-            const SizedBox(height: 20),
-            _buildTableListHeader(),
-            const SizedBox(height: 10),
-            if (tables.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(
-                  child: Text(
-                    'Meja tidak ditemukan',
-                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                  ),
-                ),
-              )
-            else if (_isGrid)
-              _buildGridList(tables)
-            else
-              ...tables.map(_buildTableCard),
-            const SizedBox(height: 4),
-            _buildPromoBanner(),
-          ],
-        ),
+  // ---------- turunan ----------
+  _Meja get _meja => _daftarMeja.firstWhere((m) => m.no == _no,
+      orElse: () => _daftarMeja.first);
+  _Dur get _dur => _durasiOpsi[_durIdx];
+  int get _base => _meja.harga * _dur.jam;
+  int get _addons => (_stick ? 15000 : 0) + (_tea ? 20000 : 0);
+  int get _diskon => (_base * _dur.pct / 100).round();
+  int get _normal => _base + _addons;
+  int get _total => _normal - _diskon;
+
+  List<_Meja> get _tampil => _daftarMeja
+      .where((m) => _kategori == null || m.kat == _kategori)
+      .toList();
+
+  int _hitung(_Kat? k) =>
+      k == null ? _daftarMeja.length : _daftarMeja.where((m) => m.kat == k).length;
+
+  _Slot _stateSlot(int h) {
+    if (_day == 0 && h < 24 && h <= DateTime.now().hour) return _Slot.lewat;
+    if (_day == 0 && (_penuhHariIni[_no] ?? const {}).contains(h)) {
+      return _Slot.penuh;
+    }
+    if (h + _dur.jam > _jamTutup) return _Slot.tutup;
+    return _Slot.ok;
+  }
+
+  void _validasiJam() {
+    if (_mulai != null && _stateSlot(_mulai!) == _Slot.ok) return;
+    _mulai = null;
+    for (final h in _jamMulai) {
+      if (_stateSlot(h) == _Slot.ok) {
+        _mulai = h;
+        break;
+      }
+    }
+  }
+
+  void _snack(String t) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(t),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2)));
+  }
+
+  String _tagHari(int i, DateTime d) {
+    if (i == 0) return 'HARI INI';
+    if (i == 1) return 'BESOK';
+    if (d.weekday == DateTime.friday || d.weekday == DateTime.saturday) {
+      return 'WEEKEND';
+    }
+    return _hariPanjang[d.weekday - 1].toUpperCase();
+  }
+
+  // ---------- aksi ----------
+  void _pilihMeja(_Meja m) {
+    if (m.busy) {
+      _snack('Meja ${m.no} sedang digunakan, selesai ${m.selesai} WIB');
+      return;
+    }
+    setState(() {
+      _no = m.no;
+      _validasiJam();
+    });
+  }
+
+  void _gantiCabang() {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (_) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Pilih cabang',
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: _C.navy))),
+          ),
+          for (var i = 0; i < _cabang.length; i++)
+            ListTile(
+              leading: Icon(Icons.storefront_outlined,
+                  color: i == _cabangIdx ? _C.blue : _C.muted),
+              title: Text(_cabang[i].$1,
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('${_cabang[i].$2} dari lokasimu'),
+              trailing: i == _cabangIdx
+                  ? const Icon(Icons.check_circle, color: _C.blue)
+                  : null,
+              onTap: () {
+                setState(() => _cabangIdx = i);
+                Navigator.pop(context);
+              },
+            ),
+          const SizedBox(height: 8),
+        ]),
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildSelectionBar(),
-            _buildBottomNav(),
-          ],
+    );
+  }
+
+  void _lanjutBayar() {
+    if (_mulai == null) {
+      _snack('Belum ada jam yang tersedia untuk durasi ini');
+      return;
+    }
+    final d = _dates[_day];
+    final akhir = _mulai! + _dur.jam;
+    final extra = [if (_stick) 'Sewa Cue Stick Custom Carbon', if (_tea) 'Paket Lemon Tea & Snack'];
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Ringkasan booking',
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: _C.navy))),
+            const SizedBox(height: 14),
+            _row('Cabang', _cabang[_cabangIdx].$1),
+            _row('Meja', 'Meja ${_meja.no} • ${_meja.nama}'),
+            _row('Tanggal',
+                '${_hariPanjang[d.weekday - 1]}, ${d.day} ${_bulan[d.month - 1]} ${d.year}'),
+            _row('Waktu', '${_jam(_mulai!)} - ${_jam(akhir)} WIB (${_dur.jam} jam)'),
+            _row('Tambahan', extra.isEmpty ? '-' : extra.join(', ')),
+            const Divider(height: 24),
+            _row('Harga meja', _rp(_base)),
+            if (_addons > 0) _row('Pelengkap', _rp(_addons)),
+            if (_diskon > 0) _row('Diskon', '-${_rp(_diskon)}', warna: _C.green),
+            const SizedBox(height: 6),
+            Row(children: [
+              const Text('Total',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700, color: _C.navy)),
+              const Spacer(),
+              Text(_rp(_total),
+                  style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: _C.navy)),
+            ]),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                    backgroundColor: _C.blue,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14))),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _bayar();
+                },
+                child: const Text('Bayar sekarang',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ]),
         ),
       ),
     );
   }
 
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      backgroundColor: Colors.white,
-      elevation: 0,
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryBlue,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: const Icon(Icons.sports_bar, color: Colors.white, size: 16),
-          ),
-          const SizedBox(width: 8),
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  void _bayar() {
+    if (_mulai == null) return;
+    if (_total > _saldoBilliardzPay) {
+      _snack('Saldo Billiardz Pay (${_rp(_saldoBilliardzPay)}) tidak cukup. Top up dulu.');
+      return;
+    }
+    final now = DateTime.now();
+    final d = _dates[_day];
+    final akhir = _mulai! + _dur.jam;
+    final ymd =
+        '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
+    final ms = now.millisecondsSinceEpoch.toString();
+    final awalan = _day == 0
+        ? 'Hari ini'
+        : (_day == 1 ? 'Besok' : _hariPanjang[d.weekday - 1]);
+    final chip = switch (_meja.kat) {
+      _Kat.vip => 'VIP LOUNGE',
+      _Kat.snooker => 'SNOOKER',
+      _Kat.reguler => 'REGULAR',
+    };
+    final data = PaymentSuccessData(
+      noStruk: '#BLZ-TRX-$ymd-${ms.substring(ms.length - 4)}',
+      ref: ms.substring(ms.length - 10),
+      mejaNo: _meja.no,
+      mejaNama: _meja.nama,
+      mejaDesc: _meja.tags.isNotEmpty ? _meja.tags.first : _meja.label,
+      chipKategori: chip,
+      cabang: _cabang[_cabangIdx].$1,
+      alamat: _alamatCabang[_cabangIdx],
+      tanggal: '$awalan, ${d.day} ${_bulan[d.month - 1].substring(0, 3)} ${d.year}',
+      waktu: '${_jam(_mulai!)} - ${_jam(akhir)} WIB (${_dur.jam} Jam Sesi)',
+      tambahan: [
+        if (_stick)
+          const PaymentAddon('Sewa Cue Stick Custom Carbon',
+              'Predator Revo shaft', 15000),
+        if (_tea)
+          const PaymentAddon('Paket Free-Flow Lemon Tea & Snack',
+              'Untuk 4 orang pemain', 20000),
+      ],
+      metode: 'Billiardz Pay',
+      total: _total,
+      sisaSaldo: _saldoBilliardzPay - _total,
+      waktuBayar: now,
+    );
+    Navigator.push(context,
+        MaterialPageRoute(builder: (_) => PaymentSuccessPage(data: data)));
+  }
+
+  Widget _row(String k, String v, {Color warna = _C.navy}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+              width: 92,
+              child: Text(k,
+                  style: const TextStyle(fontSize: 13, color: _C.muted))),
+          Expanded(
+              child: Text(v,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: warna))),
+        ]),
+      );
+
+  // ============================================================
+  //  BUILD
+  // ============================================================
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _C.bg,
+      body: Column(children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
             children: [
-              Text(
-                'BILLIARDZ · Booking',
-                style: TextStyle(
-                  color: AppTheme.textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Row(
-                children: [
-                  Icon(Icons.location_on, size: 10, color: AppTheme.primaryBlue),
-                  SizedBox(width: 2),
-                  Text(
-                    'Billiardz Arena - Senayan',
-                    style: TextStyle(color: AppTheme.primaryBlue, fontSize: 10),
-                  ),
-                ],
-              ),
+              _topBar(),
+              const SizedBox(height: 12),
+              _outlet(),
+              const SizedBox(height: 22),
+              _tanggal(),
+              const SizedBox(height: 22),
+              _kategoriSection(),
+              const SizedBox(height: 14),
+              for (final m in _tampil) ...[
+                _kartuMeja(m),
+                const SizedBox(height: 14),
+              ],
+              const SizedBox(height: 6),
+              _durasiWaktu(),
+              const SizedBox(height: 16),
+              _pelengkap(),
+              const SizedBox(height: 16),
+              _infoTahan(),
             ],
           ),
-        ],
-      ),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.notifications_none, color: AppTheme.textPrimary, size: 20),
-          onPressed: () {},
         ),
-        Padding(
-          padding: const EdgeInsets.only(right: 12.0),
-          child: CircleAvatar(
-            radius: 16,
-            backgroundColor: AppTheme.primaryBlue,
-            child: const Icon(Icons.person, color: Colors.white, size: 18),
-          ),
-        ),
-      ],
+        _totalBar(),
+      ]),
     );
   }
 
-  // ---------- Outlet ----------
+  // ---------- Top bar ----------
+  Widget _topBar() => Row(children: [
+        if (Navigator.of(context).canPop())
+          IconButton(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.arrow_back, color: _C.navy)),
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+              color: _C.navy, borderRadius: BorderRadius.circular(12)),
+          child: const Icon(Icons.sports_bar_outlined,
+              color: Colors.white, size: 21),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text.rich(TextSpan(children: [
+              TextSpan(
+                  text: 'BILLIARDZ',
+                  style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 1.3,
+                      fontWeight: FontWeight.w800,
+                      color: _C.blue)),
+              TextSpan(
+                  text: '  ·  Booking Meja',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: _C.navy)),
+            ])),
+            Row(children: [
+              const Icon(Icons.location_on, size: 12, color: _C.blue),
+              const SizedBox(width: 3),
+              Expanded(
+                child: Text('Billiardz Arena - ${_cabang[_cabangIdx].$1.replaceFirst('Billiardz ', '')}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: _C.blue)),
+              ),
+            ]),
+          ]),
+        ),
+        IconButton(
+            onPressed: () => _snack('Belum ada notifikasi baru'),
+            icon: const Icon(Icons.notifications_none_rounded, color: _C.navy)),
+        const CircleAvatar(
+            radius: 18,
+            backgroundColor: _C.blue,
+            child: Icon(Icons.person, size: 20, color: Colors.white)),
+      ]);
 
-  Widget _buildOutletCard() {
-    const total = _availableCount + _soonCount + _busyCount;
-    final percent = (_availableCount / total * 100).round();
+  // ---------- Outlet ----------
+  Widget _outlet() {
+    final siap = _daftarMeja.where((m) => !m.busy).length;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+          color: _C.lavender.withOpacity(.65),
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: _shadow),
+      child: Row(children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+              color: Colors.white, borderRadius: BorderRadius.circular(12)),
+          child: const Icon(Icons.storefront_outlined, color: _C.blue),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_cabang[_cabangIdx].$1,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: _C.navy)),
+            const SizedBox(height: 5),
+            Row(children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                    color: _C.lavender,
+                    borderRadius: BorderRadius.circular(10)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.circle, size: 6, color: _C.blue),
+                  const SizedBox(width: 4),
+                  Text(_cabang[_cabangIdx].$2,
+                      style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: _C.blue)),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 5),
+            Row(children: [
+              const Icon(Icons.schedule, size: 13, color: _C.red),
+              const SizedBox(width: 4),
+              const Flexible(
+                child: Text('Buka sampai 02:00 WIB',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: _C.muted)),
+              ),
+              const SizedBox(width: 10),
+              Text('$siap Meja Siap',
+                  style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: _C.red)),
+            ]),
+          ]),
+        ),
+        const SizedBox(width: 6),
+        OutlinedButton(
+          onPressed: _gantiCabang,
+          style: OutlinedButton.styleFrom(
+              foregroundColor: _C.blue,
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: _C.line),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 34),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10))),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            Text('Ganti', style: TextStyle(fontSize: 12)),
+            SizedBox(width: 4),
+            Icon(Icons.swap_horiz, size: 16),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  // ---------- Tanggal ----------
+  Widget _judul(IconData ic, String t, {Widget? kanan}) => Row(children: [
+        Icon(ic, size: 18, color: _C.blue),
+        const SizedBox(width: 8),
+        Text(t,
+            style: const TextStyle(
+                fontSize: 15, fontWeight: FontWeight.w800, color: _C.navy)),
+        const Spacer(),
+        if (kanan != null) kanan,
+      ]);
+
+  Widget _tanggal() {
+    final d = _dates[_day];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _judul(Icons.calendar_month_outlined, 'Pilih Tanggal Main',
+          kanan: Text('${_bulan[d.month - 1]} ${d.year}',
+              style: const TextStyle(fontSize: 12, color: _C.muted))),
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 92,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          itemCount: _dates.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (_, i) {
+            final dt = _dates[i];
+            final on = i == _day;
+            return GestureDetector(
+              onTap: () => setState(() {
+                _day = i;
+                _validasiJam();
+              }),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 66,
+                decoration: BoxDecoration(
+                  color: on ? _C.blue : Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: on
+                      ? const [
+                          BoxShadow(
+                              color: Color(0x401B1FD8),
+                              blurRadius: 14,
+                              offset: Offset(0, 6))
+                        ]
+                      : _shadow,
+                ),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text(_tagHari(i, dt),
+                      style: TextStyle(
+                          fontSize: 9,
+                          letterSpacing: .6,
+                          fontWeight: FontWeight.w800,
+                          color: on ? Colors.white70 : _C.muted)),
+                  const SizedBox(height: 4),
+                  Text('${dt.day}',
+                      style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: on ? Colors.white : _C.navy)),
+                  Text(_hariPendek[dt.weekday - 1],
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: on ? Colors.white70 : _C.muted)),
+                ]),
+              ),
+            );
+          },
+        ),
+      ),
+    ]);
+  }
+
+  // ---------- Kategori ----------
+  Widget _kategoriSection() {
+    final opsi = <(String, _Kat?)>[
+      ('Semua', null),
+      ('VIP Room', _Kat.vip),
+      ('Regular 9ft', _Kat.reguler),
+      ('Snooker 12ft', _Kat.snooker),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _judul(Icons.visibility_outlined, 'Kategori Meja',
+          kanan: const Row(children: [
+            _Dot(_C.blue),
+            SizedBox(width: 4),
+            Text('Tersedia', style: TextStyle(fontSize: 11, color: _C.muted)),
+            SizedBox(width: 10),
+            _Dot(_C.faint),
+            SizedBox(width: 4),
+            Text('Penuh', style: TextStyle(fontSize: 11, color: _C.muted)),
+          ])),
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 44,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: opsi.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (_, i) {
+            final on = _kategori == opsi[i].$2;
+            return GestureDetector(
+              onTap: () => setState(() => _kategori = opsi[i].$2),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: on ? _C.blue : Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: on ? null : _shadow,
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(opsi[i].$1,
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: on ? Colors.white : _C.navy)),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                        color: on ? Colors.white24 : _C.lavender,
+                        borderRadius: BorderRadius.circular(10)),
+                    child: Text('${_hitung(opsi[i].$2)}',
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: on ? Colors.white : _C.blue)),
+                  ),
+                ]),
+              ),
+            );
+          },
+        ),
+      ),
+    ]);
+  }
+
+  // ---------- Kartu meja ----------
+  Widget _kartuMeja(_Meja m) {
+    final on = m.no == _no && !m.busy;
+    final busy = m.busy;
+    final snk = m.kat == _Kat.snooker;
+
+    Widget label() => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+              color: snk ? _C.redSoft : _C.lavender,
+              borderRadius: BorderRadius.circular(8)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (m.kat == _Kat.vip) ...[
+              const Icon(Icons.weekend_outlined, size: 12, color: _C.blue),
+              const SizedBox(width: 4),
+            ],
+            if (snk) ...[
+              const Icon(Icons.emoji_events_outlined, size: 12, color: _C.red),
+              const SizedBox(width: 4),
+            ],
+            Text(m.label,
+                style: TextStyle(
+                    fontSize: 9.5,
+                    letterSpacing: .5,
+                    fontWeight: FontWeight.w800,
+                    color: snk ? _C.red : _C.blue)),
+          ]),
+        );
+
+    Widget status() => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+              color: busy ? _C.redSoft : _C.lavender,
+              borderRadius: BorderRadius.circular(10)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.circle, size: 6, color: busy ? _C.red : _C.blue),
+            const SizedBox(width: 4),
+            Text(busy ? 'Sedang Digunakan' : 'Tersedia',
+                style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: busy ? _C.red : _C.blue)),
+          ]),
+        );
+
+    final kartu = AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: on
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFDCDCF8), Color(0xFFF2F2FF)])
+            : null,
+        color: on ? null : (busy ? const Color(0xFFF4F4FA) : Colors.white),
+        borderRadius: BorderRadius.circular(20),
+        border: on ? Border.all(color: _C.blue.withOpacity(.35), width: 1.2) : null,
+        boxShadow: busy ? null : _shadow,
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Wrap(spacing: 8, runSpacing: 6, children: [label(), status()]),
+          ),
+          if (busy)
+            Text('Selesai ${m.selesai}\nWIB',
+                textAlign: TextAlign.right,
+                style: const TextStyle(
+                    fontSize: 10.5,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    color: _C.red))
+          else
+            _Radio(on),
+        ]),
+        const SizedBox(height: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Text('Meja ${m.no} • ${m.nama}',
+                style: TextStyle(
+                    fontSize: 19,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    color: busy ? _C.faint : _C.navy)),
+          ),
+          const SizedBox(width: 10),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(_rb(m.harga),
+                style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: busy ? _C.faint : _C.navy)),
+            Text('/ jam main',
+                style: TextStyle(
+                    fontSize: 10.5, color: busy ? _C.faint : _C.muted)),
+          ]),
+        ]),
+        const SizedBox(height: 6),
+        Text(m.desc,
+            style: TextStyle(
+                fontSize: 12.5,
+                height: 1.35,
+                color: busy ? _C.faint : _C.muted)),
+        if (on) ...[
+          const SizedBox(height: 12),
+          const _MiniMeja(),
+        ],
+        if (m.tags.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final t in m.tags)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                    color: on ? Colors.white.withOpacity(.7) : _C.field,
+                    borderRadius: BorderRadius.circular(8)),
+                child: Text(t,
+                    style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: _C.navy)),
+              ),
+          ]),
+        ],
+      ]),
+    );
+
+    return GestureDetector(onTap: () => _pilihMeja(m), child: kartu);
+  }
+
+  // ---------- Durasi & waktu ----------
+  Widget _durasiWaktu() {
+    Widget sub(String t, {Widget? kanan}) => Row(children: [
+          Text(t,
+              style: const TextStyle(
+                  fontSize: 10.5,
+                  letterSpacing: .8,
+                  fontWeight: FontWeight.w800,
+                  color: _C.muted)),
+          const Spacer(),
+          if (kanan != null) kanan,
+        ]);
+
+    Widget durCell(int i) {
+      final o = _durasiOpsi[i];
+      final on = i == _durIdx;
+      Widget tag;
+      switch (o.style) {
+        case 1:
+          tag = Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(
+                color: _C.blue, borderRadius: BorderRadius.circular(8)),
+            child: Text(o.tag,
+                style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white)),
+          );
+        case 2:
+          tag = Text(o.tag,
+              style: const TextStyle(
+                  fontSize: 10.5, fontWeight: FontWeight.w700, color: _C.red));
+        case 3:
+          tag = Text(o.tag,
+              style: const TextStyle(
+                  fontSize: 10.5, fontWeight: FontWeight.w700, color: _C.blue));
+        default:
+          tag = Text(o.tag,
+              style: const TextStyle(fontSize: 10.5, color: _C.muted));
+      }
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() {
+            _durIdx = i;
+            _validasiJam();
+          }),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: on ? _C.lavender : _C.field,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: on ? _C.blue.withOpacity(.4) : Colors.transparent),
+            ),
+            child: Row(children: [
+              Flexible(
+                child: Text(o.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: on ? _C.blue : _C.navy)),
+              ),
+              const Spacer(),
+              Flexible(child: tag),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    Widget slotCell(int h) {
+      final st = _stateSlot(h);
+      final on = _mulai == h && st == _Slot.ok;
+      final enabled = st == _Slot.ok;
+      final lbl = switch (st) {
+        _Slot.lewat => 'LEWAT',
+        _Slot.penuh => 'PENUH',
+        _Slot.tutup => 'TUTUP',
+        _Slot.ok => on ? 'DIPILIH' : 'TERSEDIA',
+      };
+      return Expanded(
+        child: GestureDetector(
+          onTap: enabled ? () => setState(() => _mulai = h) : null,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            height: 56,
+            decoration: BoxDecoration(
+              color: on ? _C.blue : (enabled ? _C.field : const Color(0xFFF7F7FB)),
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: on
+                  ? const [
+                      BoxShadow(
+                          color: Color(0x401B1FD8),
+                          blurRadius: 10,
+                          offset: Offset(0, 4))
+                    ]
+                  : null,
+            ),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(_jam(h),
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: on
+                          ? Colors.white
+                          : (enabled ? _C.navy : _C.faint))),
+              const SizedBox(height: 2),
+              Text(lbl,
+                  style: TextStyle(
+                      fontSize: 8.5,
+                      letterSpacing: .5,
+                      fontWeight: FontWeight.w800,
+                      color: on
+                          ? Colors.white70
+                          : (enabled ? _C.muted : _C.faint))),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    Widget barisSlot(List<int> jam) => Row(children: [
+          for (var i = 0; i < jam.length; i++) ...[
+            slotCell(jam[i]),
+            if (i != jam.length - 1) const SizedBox(width: 8),
+          ]
+        ]);
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _lavender,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.storefront_outlined, size: 14, color: AppTheme.primaryBlue),
-                  SizedBox(width: 6),
-                  Text(
-                    'OUTLET AKTIF',
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryBlue,
-                    ),
-                  ),
-                ],
-              ),
-              GestureDetector(
-                onTap: () => _showMessage('Pilihan cabang belum tersedia'),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Row(
-                    children: [
-                      Text(
-                        'Ganti Cabang',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                      Icon(Icons.keyboard_arrow_down, size: 14, color: AppTheme.textPrimary),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Senayan Arena Lt. 3',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          const Text(
-            'Fairground SCBD Lot 14, Gelora, Jakarta Pusat',
-            style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Flexible(
-                child: Row(
-                  children: [
-                    Icon(Icons.circle, size: 8, color: AppTheme.primaryBlue),
-                    SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        '10 dari 14 Meja Kosong',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryBlue.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  '$percent% Siap Main',
-                  style: const TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.primaryBlue,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: SizedBox(
-              height: 6,
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: _availableCount,
-                    child: Container(color: AppTheme.primaryBlue),
-                  ),
-                  Expanded(
-                    flex: _soonCount,
-                    child: Container(color: AppTheme.primaryBlue.withValues(alpha: 0.35)),
-                  ),
-                  Expanded(
-                    flex: _busyCount,
-                    child: Container(color: Colors.grey.shade300),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              _legendDot(AppTheme.primaryBlue, '$_availableCount Tersedia'),
-              _legendDot(AppTheme.primaryBlue.withValues(alpha: 0.35), '$_soonCount Hampir Selesai'),
-              _legendDot(Colors.grey.shade400, '$_busyCount Terpakai'),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            onChanged: (v) => setState(() => _query = v),
-            style: const TextStyle(fontSize: 12),
-            decoration: InputDecoration(
-              hintText: 'Cari meja (cth. Meja 01, VIP, Snooker)',
-              hintStyle: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-              prefixIcon: const Icon(Icons.search, size: 20, color: AppTheme.textPrimary),
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _legendDot(Color color, String text) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.circle, size: 7, color: color),
-        const SizedBox(width: 4),
-        Text(
-          text,
-          style: const TextStyle(fontSize: 10, color: AppTheme.textSecondary),
-        ),
-      ],
-    );
-  }
-
-  // ---------- Jadwal ----------
-
-  Widget _buildScheduleSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Jadwal Sesi Main',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
-              ),
-            ),
-            Text(
-              'WIB (Jakarta)',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.primaryBlue,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 84,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _dayLabels.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, index) => _buildDateCard(index),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 40,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _timeLabels.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, index) => _buildPill(
-              label: _timeLabels[index],
-              selected: _selectedTime == index,
-              icon: index == 0 ? Icons.bolt : null,
-              onTap: () => setState(() => _selectedTime = index),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDateCard(int index) {
-    final selected = _selectedDate == index;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedDate = index),
-      child: Container(
-        width: 108,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: selected ? AppTheme.primaryBlue : _lavender,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              _dayLabels[index],
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.bold,
-                color: selected ? Colors.white70 : AppTheme.textSecondary,
-              ),
-            ),
-            Text(
-              _dayDates[index],
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: selected ? Colors.white : AppTheme.textPrimary,
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: selected ? Colors.white.withValues(alpha: 0.2) : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                _dayInfo[index],
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                  color: selected ? Colors.white : AppTheme.textSecondary,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPill({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-    IconData? icon,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? AppTheme.primaryBlue : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? AppTheme.primaryBlue : AppTheme.borderSubtle,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 14, color: selected ? Colors.white : AppTheme.primaryBlue),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: selected ? Colors.white : AppTheme.textPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ---------- Kategori ----------
-
-  Widget _buildCategoryRow() {
-    return Row(
-      children: [
-        Expanded(
-          child: SizedBox(
-            height: 38,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _categoryLabels.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) => _buildPill(
-                label: _categoryLabels[index],
-                selected: _selectedCategory == index,
-                onTap: () => setState(() => _selectedCategory = index),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: _lavender,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
-            children: [
-              _viewToggle(Icons.view_agenda_outlined, !_isGrid, () => setState(() => _isGrid = false)),
-              _viewToggle(Icons.grid_view, _isGrid, () => setState(() => _isGrid = true)),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _viewToggle(IconData icon, bool selected, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(
-          icon,
-          size: 16,
-          color: selected ? AppTheme.primaryBlue : AppTheme.textSecondary,
-        ),
-      ),
-    );
-  }
-
-  // ---------- Denah ----------
-
-  Widget _buildMapCard() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.map_outlined, size: 16, color: AppTheme.primaryBlue),
-                  SizedBox(width: 6),
-                  Text(
-                    'Denah Arena Mini (Live)',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                'TAP MEJA',
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.primaryBlue,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF5F6FB),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'VIP Private Suites',
-                  style: TextStyle(fontSize: 10, color: AppTheme.textSecondary),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: _vipTiles.map((t) => Expanded(child: _buildTile(t, 56))).toList(),
-                ),
-                const SizedBox(height: 10),
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Main Open Hall & Snooker',
-                      style: TextStyle(fontSize: 10, color: AppTheme.textSecondary),
-                    ),
-                    Text(
-                      'Pendant Lamp On',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.primaryBlue,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: _hallTiles.map((t) => Expanded(child: _buildTile(t, 40))).toList(),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              _legendSquare(AppTheme.primaryBlue, 'Terpilih'),
-              _legendSquare(AppTheme.primaryBlue.withValues(alpha: 0.15), 'Siap Main'),
-              _legendSquare(const Color(0xFFE0E2F0), 'Antre (<20m)'),
-              _legendSquare(Colors.grey.shade300, 'Terisi'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTile(_MapTile tile, double height) {
-    final selected = tile.tableId != null && tile.tableId == _selectedTableId;
-
-    Color bg;
-    Color fg;
-    if (selected) {
-      bg = AppTheme.primaryBlue;
-      fg = Colors.white;
-    } else if (tile.status == _TableStatus.available) {
-      bg = AppTheme.primaryBlue.withValues(alpha: 0.12);
-      fg = AppTheme.primaryBlue;
-    } else if (tile.status == _TableStatus.soon) {
-      bg = const Color(0xFFE0E2F0);
-      fg = AppTheme.textSecondary;
-    } else {
-      bg = Colors.grey.shade300;
-      fg = Colors.grey.shade500;
-    }
-
-    return GestureDetector(
-      onTap: () => _selectFromMap(tile),
-      child: Container(
-        height: height,
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              tile.code,
-              style: TextStyle(
-                fontSize: height > 50 ? 15 : 10,
-                fontWeight: FontWeight.bold,
-                color: fg,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Icon(Icons.circle, size: 5, color: fg),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _legendSquare(Color color, String text) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 9,
-          height: 9,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          text,
-          style: const TextStyle(fontSize: 10, color: AppTheme.textSecondary),
-        ),
-      ],
-    );
-  }
-
-  // ---------- Daftar meja ----------
-
-  Widget _buildTableListHeader() {
-    return const Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Text(
-          'Daftar Meja Unggulan',
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-            color: AppTheme.textPrimary,
-          ),
-        ),
-        Text(
-          'Diurutkan: Tersedia Sekarang',
-          style: TextStyle(fontSize: 10, color: AppTheme.textSecondary),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTableImage(_TableItem t, {double? width, required double height}) {
-    List<Color> colors;
-    if (t.category == 'VIP') {
-      colors = [const Color(0xFF1B3A6B), const Color(0xFF0B1B3A)];
-    } else if (t.category == 'SNOOKER') {
-      colors = [const Color(0xFF2E7D4F), const Color(0xFF0F3D26)];
-    } else {
-      colors = [const Color(0xFF8D5A3B), const Color(0xFF3E2415)];
-    }
-
-    // Ganti isi Container ini dengan Image.asset(...) bila foto meja sudah ada.
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ),
-      ),
-      child: Stack(
-        children: [
-          const Center(
-            child: Icon(Icons.sports_bar, color: Colors.white24, size: 34),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              decoration: const BoxDecoration(
-                color: Colors.black54,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
-              ),
-              child: Text(
-                t.size,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatusLabel(_TableItem t) {
-    IconData icon;
-    Color color;
-    if (t.status == _TableStatus.available) {
-      icon = Icons.circle;
-      color = AppTheme.primaryBlue;
-    } else if (t.status == _TableStatus.soon) {
-      icon = Icons.timer_outlined;
-      color = Colors.red;
-    } else {
-      icon = Icons.circle;
-      color = Colors.grey;
-    }
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: icon == Icons.circle ? 7 : 11, color: color),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Text(
-            t.statusLabel,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActionButton(_TableItem t, bool selected, {bool expand = false}) {
-    final isSoon = t.status == _TableStatus.soon;
-    final label = selected ? 'Meja Terpilih' : t.actionLabel;
-    IconData? icon;
-    if (selected) {
-      icon = Icons.check_circle_outline;
-    } else if (isSoon) {
-      icon = Icons.schedule;
-    }
-
-    final button = SizedBox(
-      height: 36,
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: selected ? AppTheme.primaryBlue : Colors.white,
-          foregroundColor: selected ? Colors.white : AppTheme.textPrimary,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: BorderSide(
-              color: selected ? AppTheme.primaryBlue : AppTheme.borderSubtle,
-            ),
-          ),
-        ),
-        onPressed: () => _selectTable(t),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 14),
-              const SizedBox(width: 4),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    return expand ? SizedBox(width: double.infinity, child: button) : button;
-  }
-
-  Widget _buildTableCard(_TableItem t) {
-    final selected = t.id == _selectedTableId;
-
-    return GestureDetector(
-      onTap: () => _selectTable(t),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? AppTheme.primaryBlue : AppTheme.borderSubtle,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      _buildBadge(t),
-                      if (t.tag.isNotEmpty)
-                        Text(
-                          t.tag,
-                          style: const TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.textSecondary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(child: _buildStatusLabel(t)),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildTableImage(t, width: 80, height: 80),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        t.description,
-                        style: const TextStyle(fontSize: 10, color: AppTheme.textSecondary),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: t.features
-                            .map(
-                              (f) => Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: _lavender,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  f,
-                                  style: const TextStyle(
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppTheme.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5F6FB),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Tarif Sesi',
-                        style: TextStyle(fontSize: 9, color: AppTheme.textSecondary),
-                      ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            _rupiah(t.price),
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.primaryBlue,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: 2),
-                            child: Text(
-                              '/jam',
-                              style: TextStyle(fontSize: 10, color: AppTheme.textSecondary),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  _buildActionButton(t, selected),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBadge(_TableItem t) {
-    final isVip = t.category == 'VIP';
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: isVip ? AppTheme.primaryBlue : _lavender,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (isVip) ...[
-            const Icon(Icons.verified_outlined, size: 10, color: Colors.white),
-            const SizedBox(width: 3),
-          ],
-          Text(
-            t.badge,
-            style: TextStyle(
-              fontSize: 8,
-              fontWeight: FontWeight.bold,
-              color: isVip ? Colors.white : AppTheme.primaryBlue,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildGridList(List<_TableItem> tables) {
-    final width = (MediaQuery.of(context).size.width - 32 - 10) / 2;
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: tables.map((t) => _buildGridCard(t, width)).toList(),
-    );
-  }
-
-  Widget _buildGridCard(_TableItem t, double width) {
-    final selected = t.id == _selectedTableId;
-
-    return GestureDetector(
-      onTap: () => _selectTable(t),
-      child: Container(
-        width: width,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? AppTheme.primaryBlue : AppTheme.borderSubtle,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildTableImage(t, width: double.infinity, height: 90),
-            const SizedBox(height: 8),
-            Text(
-              t.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            _buildStatusLabel(t),
-            const SizedBox(height: 6),
-            Text(
-              '${_rupiah(t.price)}/jam',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.primaryBlue,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _buildActionButton(t, selected, expand: true),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPromoBanner() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: _lavender,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.local_bar_outlined, size: 20, color: AppTheme.primaryBlue),
-          ),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: _shadow),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.update, size: 22, color: _C.blue),
           const SizedBox(width: 10),
           const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Free Welcome Mocktail',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'Sesi booking 2+ jam dapat free snack lounge',
-                  style: TextStyle(fontSize: 10, color: AppTheme.textSecondary),
-                ),
-              ],
-            ),
+            child: Text('Pilihan Durasi & Waktu Main',
+                style: TextStyle(
+                    fontSize: 16,
+                    height: 1.25,
+                    fontWeight: FontWeight.w800,
+                    color: _C.navy)),
           ),
-          const Icon(Icons.chevron_right, size: 18, color: AppTheme.textSecondary),
-        ],
-      ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+                color: _C.lavender, borderRadius: BorderRadius.circular(12)),
+            child: Text('Meja $_no\nTerpilih',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 10,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    color: _C.blue)),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        sub('DURASI BERMAIN'),
+        const SizedBox(height: 10),
+        Row(children: [durCell(0), const SizedBox(width: 8), durCell(1)]),
+        const SizedBox(height: 8),
+        Row(children: [durCell(2), const SizedBox(width: 8), durCell(3)]),
+        const SizedBox(height: 18),
+        sub('MULAI JAM MAIN',
+            kanan: const Text('Zona WIB (Jakarta)',
+                style: TextStyle(fontSize: 11, color: _C.muted))),
+        const SizedBox(height: 10),
+        barisSlot(_jamMulai.sublist(0, 4)),
+        const SizedBox(height: 8),
+        barisSlot(_jamMulai.sublist(4)),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _C.line)),
+          child: Row(children: [
+            const Icon(Icons.check_circle_outline, color: _C.blue),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Jadwal Sesi Terpilih:',
+                    style: TextStyle(fontSize: 11, color: _C.muted)),
+                const SizedBox(height: 2),
+                Text(
+                    _mulai == null
+                        ? 'Belum ada jam tersedia'
+                        : '${_jam(_mulai!)} - ${_jam(_mulai! + _dur.jam)} WIB (${_dur.jam} Jam Sesi)',
+                    style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: _C.navy)),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              decoration: BoxDecoration(
+                  color: _C.redSoft, borderRadius: BorderRadius.circular(8)),
+              child: Text(_meja.label.replaceFirst('TOURNAMENT ', '').replaceFirst('REGULAR ', 'Regular ').replaceFirst('VIP ROOM', 'VIP Room'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: _C.red)),
+            ),
+          ]),
+        ),
+      ]),
     );
   }
 
-  // ---------- Bar bawah ----------
-
-  Widget _buildSelectionBar() {
-    final t = _selectedTable;
-    final total = t.price * _durationHours;
+  // ---------- Pelengkap ----------
+  Widget _pelengkap() {
+    Widget item(String judul, String desc, int harga, bool on, VoidCallback t) =>
+        GestureDetector(
+          onTap: t,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(6, 10, 12, 10),
+            decoration: BoxDecoration(
+                color: _C.field, borderRadius: BorderRadius.circular(14)),
+            child: Row(children: [
+              Checkbox(
+                value: on,
+                activeColor: _C.green,
+                side: const BorderSide(color: _C.faint, width: 1.5),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(5)),
+                onChanged: (_) => t(),
+              ),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(judul,
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: _C.navy)),
+                  const SizedBox(height: 2),
+                  Text(desc,
+                      style: const TextStyle(
+                          fontSize: 11.5, height: 1.3, color: _C.muted)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Text('+${_rp(harga)}',
+                  style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: _C.blue)),
+            ]),
+          ),
+        );
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 10,
-            offset: const Offset(0, -4),
+          color: _C.lavender.withOpacity(.55),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: _shadow),
+      child: Column(children: [
+        Row(children: const [
+          Icon(Icons.room_service_outlined, size: 22, color: _C.blue),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text('Pelengkap Sesi Permainan',
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: _C.navy)),
           ),
+          Text('Opsional', style: TextStyle(fontSize: 11, color: _C.muted)),
+        ]),
+        const SizedBox(height: 12),
+        item('Sewa Cue Stick Custom Carbon',
+            'Predator Revo shaft, presisi tembakan maksimal', 15000, _stick,
+            () => setState(() => _stick = !_stick)),
+        const SizedBox(height: 10),
+        item('Paket Free-Flow Lemon Tea & Snack',
+            'Refill sepuasnya untuk 4 orang pemain', 20000, _tea,
+            () => setState(() => _tea = !_tea)),
+      ]),
+    );
+  }
+
+  Widget _infoTahan() => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+            color: Colors.white.withOpacity(.7),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _C.line)),
+        child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.info_outline, size: 18, color: _C.red),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text.rich(TextSpan(
+                style: TextStyle(fontSize: 12, height: 1.4, color: _C.muted),
+                children: [
+                  TextSpan(text: 'Meja otomatis ditahan selama '),
+                  TextSpan(
+                      text: '15 menit',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800, color: _C.navy)),
+                  TextSpan(
+                      text:
+                          ' setelah waktu mulai. Pembatalan gratis s/d 1 jam sebelum sesi.'),
+                ])),
+          ),
+        ]),
+      );
+
+  // ---------- Bar total ----------
+  Widget _totalBar() {
+    final extra = [if (_stick) 'Stick Carbon', if (_tea) 'Lemon Tea & Snack'];
+    final ringkas =
+        'Meja $_no (${_dur.jam} Jam)${extra.isEmpty ? '' : ' + ${extra.join(' + ')}'}';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: _C.line)),
+        boxShadow: [
+          BoxShadow(color: Color(0x14000000), blurRadius: 14, offset: Offset(0, -4))
         ],
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
+      child: Row(children: [
+        Expanded(
+          child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
+                Row(children: [
+                  const Text('Total Estimasi',
+                      style: TextStyle(fontSize: 11, color: _C.muted)),
+                  const SizedBox(width: 8),
+                  if (_diskon > 0)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
-                        color: AppTheme.primaryBlue,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        t.room,
-                        style: const TextStyle(
-                          fontSize: 8,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
+                          color: _C.lavender,
+                          borderRadius: BorderRadius.circular(8)),
+                      child: Text('Hemat ${_rb(_diskon)}',
+                          style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: _C.blue)),
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        t.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                ]),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text(_rp(_total),
                         style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
-                        ),
+                            fontSize: 25,
+                            fontWeight: FontWeight.w800,
+                            color: _C.blue)),
+                    if (_diskon > 0) ...[
+                      const SizedBox(width: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(_rp(_normal),
+                            style: const TextStyle(
+                                fontSize: 11,
+                                color: _C.faint,
+                                decoration: TextDecoration.lineThrough)),
                       ),
-                    ),
-                  ],
+                    ],
+                  ]),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  'Mulai $_startTimeText WIB ($_durationHours Jam) • ${_rupiah(total)}',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryBlue,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () {
-              // TODO: kirim SubmitBookingRequested ke BookingBloc / buka halaman pembayaran
-              _showMessage('Lanjut: ${t.name} • $_startTimeText WIB');
-            },
-            child: const Row(
-              children: [
-                Text('Lanjut', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                SizedBox(width: 6),
-                Icon(Icons.arrow_forward, size: 16),
-              ],
-            ),
-          ),
-        ],
-      ),
+                Text(ringkas,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, color: _C.muted)),
+              ]),
+        ),
+        const SizedBox(width: 12),
+        FilledButton(
+          onPressed: _lanjutBayar,
+          style: FilledButton.styleFrom(
+              backgroundColor: _C.blue,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 17),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16))),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            Text('Lanjut Bayar',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+            SizedBox(width: 8),
+            Icon(Icons.arrow_forward, size: 18),
+          ]),
+        ),
+      ]),
     );
   }
+}
 
-  Widget _buildBottomNav() {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _buildNavItem(Icons.home_outlined, 'Home', 0),
-          _buildNavItem(Icons.book_online_outlined, 'Booking', 1),
-          _buildNavItem(Icons.star_outline, 'Member', 2),
-          _buildNavItem(Icons.receipt_long_outlined, 'Riwayat', 3),
-          _buildNavItem(Icons.person_outline, 'Profil', 4),
-        ],
-      ),
-    );
-  }
+// ============================================================
+//  WIDGET KECIL
+// ============================================================
+class _Dot extends StatelessWidget {
+  final Color c;
+  const _Dot(this.c);
+  @override
+  Widget build(BuildContext context) => Container(
+      width: 7,
+      height: 7,
+      decoration: BoxDecoration(color: c, shape: BoxShape.circle));
+}
 
-  Widget _buildNavItem(IconData icon, String label, int index) {
-    final selected = _bottomNavIndex == index;
-    return GestureDetector(
-      onTap: () => setState(() => _bottomNavIndex = index),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 20,
-            color: selected ? AppTheme.primaryBlue : AppTheme.textSecondary,
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-              color: selected ? AppTheme.primaryBlue : AppTheme.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+class _Radio extends StatelessWidget {
+  final bool on;
+  const _Radio(this.on);
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: on ? _C.blue : Colors.transparent,
+          border: Border.all(color: on ? _C.blue : _C.navy, width: 1.4),
+        ),
+        child: on ? const Icon(Icons.check, size: 15, color: Colors.white) : null,
+      );
+}
+
+/// Ilustrasi meja billiard (dilihat dari atas) seperti di referensi
+class _MiniMeja extends StatelessWidget {
+  const _MiniMeja();
+
+  Widget _pocket() => Container(
+      width: 9,
+      height: 9,
+      decoration:
+          const BoxDecoration(color: Colors.white, shape: BoxShape.circle));
+
+  Widget _ball(Color c, String? n, {Color teks = Colors.white}) => Container(
+        width: 15,
+        height: 15,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+        child: n == null
+            ? null
+            : Text(n,
+                style: TextStyle(
+                    fontSize: 8, fontWeight: FontWeight.w800, color: teks)),
+      );
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+            color: Colors.white, borderRadius: BorderRadius.circular(12)),
+        child: Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+              color: _C.felt, borderRadius: BorderRadius.circular(8)),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            _pocket(),
+            _pocket(),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              _ball(const Color(0xFFF2C200), '1', teks: Colors.black87),
+              const SizedBox(width: 3),
+              _ball(const Color(0xFFD62828), '3'),
+              const SizedBox(width: 3),
+              _ball(Colors.black, '8'),
+              const SizedBox(width: 3),
+              _ball(Colors.white, null),
+            ]),
+            _pocket(),
+            _pocket(),
+          ]),
+        ),
+      );
 }

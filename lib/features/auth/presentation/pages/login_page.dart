@@ -48,7 +48,7 @@ class _LoginPageState extends State<LoginPage> {
         if (state is AuthSuccess) {
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (_) => const BerandaPage()),
+            MaterialPageRoute(builder: (_) => const HomePage()),
           );
         } else if (state is AuthError) {
           ScaffoldMessenger.of(context).showSnackBar(
