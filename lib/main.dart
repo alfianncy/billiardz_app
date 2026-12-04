@@ -1,36 +1,35 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'core/network/api_client.dart';
-import 'core/theme/app_theme.dart';
-import 'features/auth/data/datasources/auth_api_datasource.dart';
-import 'features/auth/presentation/bloc/auth_bloc.dart';
-import 'features/auth/presentation/pages/login_page.dart';
+import 'features/billiard_booking/presentation/pages/login_page.dart';
 
 void main() {
-  final apiClient = ApiClient();
-  runApp(BilliardzApp(apiClient: apiClient));
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const BilliardzApp());
 }
 
 class BilliardzApp extends StatelessWidget {
-  final ApiClient apiClient;
-
-  const BilliardzApp({super.key, required this.apiClient});
+  const BilliardzApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return RepositoryProvider<ApiClient>.value(
-      value: apiClient,
-      child: BlocProvider(
-        create: (ctx) => AuthBloc(
-          AuthApiDatasource(ctx.read<ApiClient>()),
+    return MaterialApp(
+      title: 'Billiardz',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF0B0F17),
+        colorScheme: const ColorScheme.dark(
+          primary: Color(0xFF2563EB),
+          secondary: Color(0xFF3B82F6),
+          surface: Color(0xFF111827),
         ),
-        child: MaterialApp(
-          title: 'Billiardz',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme,
-          home: const LoginPage(),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF0B0F17),
+          foregroundColor: Colors.white,
+          elevation: 0,
         ),
       ),
+      home: const LoginPage(),
     );
   }
 }
