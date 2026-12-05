@@ -37,7 +37,7 @@ class _ProfilePageState extends State<ProfilePage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => BookingPage(notifier: _bookingNotifier),
+        builder: (_) => const BookingPage(),
       ),
     );
   }

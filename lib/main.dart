@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'features/billiard_booking/presentation/pages/login_page.dart';
+import 'package:billiardz/app_navigator.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -12,6 +13,7 @@ class BilliardzApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: appNavigatorKey,
       title: 'Billiardz',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(

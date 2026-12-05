@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../domain/entities/booking_entity.dart';
 import '../providers/booking_notifier.dart';
 import 'booking_page.dart';
@@ -53,7 +52,7 @@ class _ExtensionSuksesPageState extends State<ExtensionSuksesPage> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => BookingPage(notifier: _bookingNotifier),
+        builder: (_) => const BookingPage(),
       ),
     );
   }
@@ -73,6 +72,7 @@ class _ExtensionSuksesPageState extends State<ExtensionSuksesPage> {
       backgroundColor: const Color(0xFF0B0F17),
       appBar: AppBar(
         backgroundColor: const Color(0xFF0B0F17),
+        foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
         title: const Text('Perpanjangan Berhasil'),
       ),

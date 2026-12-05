@@ -1,79 +1,75 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import '../../application/helpers/user_info.dart';
-import '../../application/services/table_service.dart';
-import '../../domain/entities/table_entity.dart';
-import '../providers/booking_notifier.dart';
-import 'booking_page.dart';
-import 'history_page.dart';
-import '../widgets/floating_booking_bar.dart';
 
 // ============================================================
-// MODEL DATA (bentuk data yang dipakai halaman ini)
+// HOME PAGE - Daftar & Pilih Meja (terhubung ke API dosen)
+//
+// File ini berdiri sendiri: hanya butuh paket "dio" dan tidak
+// memakai service/entity lain, jadi tidak akan bentrok dengan
+// kode lain di proyekmu.
+//
+// Letakkan di: lib/features/billiard_booking/presentation/pages/home_page.dart
 // ============================================================
 
 /// Tiga kondisi sebuah meja.
-enum StatusMeja { tersedia, hampirSelesai, terpakai }
+enum _Status { tersedia, hampirSelesai, terpakai }
 
-/// Satu kartu tanggal pada "Jadwal Sesi Main".
-class _HariJadwal {
-  final String label; // contoh: HARI INI
-  final String tanggal; // contoh: 24 Okt
-  final String jumlahMeja; // contoh: 10 Meja
-
-  const _HariJadwal(this.label, this.tanggal, this.jumlahMeja);
-}
-
-/// Satu meja billiard yang ditampilkan di layar.
-class _ArenaTableItem {
+/// Satu meja billiard.
+class _Meja {
   final int id;
-  final String code; // contoh: VIP 01, T-02, SNK-04
-  final String name;
-  final String category; // 'VIP Room', 'Regular', atau 'Snooker'
-  final String badgeText;
-  final String subBadgeText;
-  final String statusLabel;
-  final StatusMeja status;
-  final String specs;
-  final List<String> tags;
-  final int pricePerHour;
-  final String sizeTag;
-  final String roomSection; // 'VIP', 'HALL', atau 'SNOOKER'
-  final IconData fallbackIcon;
+  final String kode; // contoh: VIP 01, T-02, SNK-04
+  final String nama; // contoh: Meja 01 • Rasson Ox 9ft
+  final String kategori; // 'VIP Room', 'Regular', atau 'Snooker'
+  final String badge;
+  final String tag;
+  final _Status status;
+  final String labelStatus;
+  final String deskripsi;
+  final List<String> fitur;
+  final String ukuran;
+  final int harga;
 
-  const _ArenaTableItem({
+  const _Meja({
     required this.id,
-    required this.code,
-    required this.name,
-    required this.category,
-    required this.badgeText,
-    required this.subBadgeText,
-    required this.statusLabel,
+    required this.kode,
+    required this.nama,
+    required this.kategori,
+    required this.badge,
+    required this.tag,
     required this.status,
-    required this.specs,
-    required this.tags,
-    required this.pricePerHour,
-    required this.sizeTag,
-    required this.roomSection,
-    required this.fallbackIcon,
+    required this.labelStatus,
+    required this.deskripsi,
+    required this.fitur,
+    required this.ukuran,
+    required this.harga,
   });
 }
 
-// ============================================================
-// HALAMAN HOME
-// ============================================================
-
 class HomePage extends StatefulWidget {
-  // Notifier boleh dikirim dari luar (seperti referensi).
-  // Kalau tidak dikirim, halaman ini membuat notifier sendiri.
-  final BookingNotifier? notifier;
-  final String? username;
-  final String? member;
+  // Semua parameter bersifat opsional, supaya halaman lain yang
+  // membuka HomePage (misalnya halaman login) tidak error.
+  final Object? username;
+  final Object? userName;
+  final Object? member;
+  final Object? token;
+  final Object? userId;
+  final Object? notifier;
+
+  // Diisi oleh MainShell: tombol "Lanjut" membuka tab Booking,
+  // dan banner promo membuka tab Member.
+  final VoidCallback? onBookNow;
+  final VoidCallback? onOpenMembership;
 
   const HomePage({
     super.key,
-    this.notifier,
     this.username,
+    this.userName,
     this.member,
+    this.token,
+    this.userId,
+    this.notifier,
+    this.onBookNow,
+    this.onOpenMembership,
   });
 
   @override
@@ -81,458 +77,428 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // Notifier: dari luar kalau ada, kalau tidak buat sendiri.
-  late final BookingNotifier _bookingNotifier;
-  late final bool _notifierMilikSendiri;
-  final TableService _tableService = TableService();
-  final TextEditingController _searchCtrl = TextEditingController();
+  // ------------------------------------------------------------
+  // KONEKSI API
+  // ------------------------------------------------------------
+  final Dio _dio = Dio(
+    BaseOptions(
+      baseUrl: 'https://apilearn.kaylabs.id/api/v1/p-10lb7nap',
+      // PENTING: satuannya DETIK, bukan milidetik.
+      connectTimeout: const Duration(seconds: 20),
+      receiveTimeout: const Duration(seconds: 20),
+      headers: {'Accept': 'application/json'},
+    ),
+  );
 
-  // Data meja dari API. Kalau kosong, aplikasi memakai data cadangan (_fallbackTables).
-  List<_ArenaTableItem> _apiTables = [];
-  bool _isLoadingTables = false;
-  String? _tableError;
+  // Nama resource meja di API dosen.
+  static const String _endpointMeja = '/meja';
 
-  // Pilihan yang sedang aktif di layar.
-  int _currentIndex = 0; // tab bawah yang aktif
-  int _selectedDayIndex = 0;
-  int _selectedSlotIndex = 0;
-  String _selectedCategory = 'Semua';
-  bool _isGridView = false;
-  int _selectedTableId = 1;
-  final int _durationHours = 2;
+  // ------------------------------------------------------------
+  // DATA & PILIHAN
+  // ------------------------------------------------------------
+  List<_Meja> _dataApi = [];
+  bool _sedangMuat = false;
+  bool _apiTersambung = false;
+  String? _pesanError;
 
-  // Warna.
-  static const Color _bgPage = Color(0xFFF6F7FC);
-  static const Color _cardBg = Color(0xFFFFFFFF);
-  static const Color _softSurface = Color(0xFFF0F2FA);
-  static const Color _brandBlue = Color(0xFF0A14E6);
-  static const Color _brandBlueSoft = Color(0xFFE7EAFA);
-  static const Color _textPrimary = Color(0xFF111318);
-  static const Color _textSecondary = Color(0xFF5D6475);
-  static const Color _borderLight = Color(0xFFE3E7F2);
+  int _hariDipilih = 0;
+  int _jamDipilih = 0;
+  String _kategoriDipilih = 'Semua';
+  bool _tampilGrid = false;
+  int? _idDipilih;
+  final int _durasiJam = 2;
+  String _kataKunci = '';
 
-  // Jadwal.
-  static const List<_HariJadwal> _scheduleDays = [
-    _HariJadwal('HARI INI', '24 Okt', '10 Meja'),
-    _HariJadwal('BESOK', '25 Okt', '14 Meja'),
-    _HariJadwal('LUSA', '26 Okt', '12 Meja'),
+  late final List<String> _jamMulai;
+  late final List<String> _labelJam;
+  late final List<DateTime> _hari;
+
+  static const List<String> _namaBulan = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
   ];
 
-  // Teks pada tombol jam, dan jam mulainya (urutannya harus sama).
-  static const List<String> _timeSlots = [
-    'Main Sekarang (19:30)',
-    '20:00 WIB',
-    '21:00 WIB',
-  ];
-  static const List<String> _startTimes = ['19:30', '20:00', '21:00'];
-
-  static const List<String> _categories = [
+  static const List<String> _daftarKategori = [
     'Semua',
     'VIP Room',
     'Regular',
     'Snooker',
   ];
 
-  // Nama user dikirim lewat constructor HomePage(username: ...).
-  String get _namaUser => widget.username ?? '';
+  // ------------------------------------------------------------
+  // WARNA
+  // ------------------------------------------------------------
+  static const Color _bgPage = Color(0xFFF6F7FC);
+  static const Color _kartu = Color(0xFFFFFFFF);
+  static const Color _lavender = Color(0xFFEEF0FF);
+  static const Color _biru = Color(0xFF0A14E6);
+  static const Color _biruMuda = Color(0xFFE7EAFA);
+  static const Color _teksUtama = Color(0xFF111318);
+  static const Color _teksKedua = Color(0xFF5D6475);
+  static const Color _garis = Color(0xFFE3E7F2);
 
-  // Data cadangan kalau API belum bisa dipakai.
-  static const List<_ArenaTableItem> _fallbackTables = [
-    _ArenaTableItem(
+  // Data contoh: dipakai kalau API gagal atau resource /meja masih kosong.
+  static const List<_Meja> _dataContoh = [
+    _Meja(
       id: 1,
-      code: 'VIP 01',
-      name: 'Meja 01 • Rasson Ox 9ft',
-      category: 'VIP Room',
-      badgeText: 'VIP SUITE',
-      subBadgeText: 'IoT Ready',
-      statusLabel: 'Langsung Main',
-      status: StatusMeja.tersedia,
-      specs: 'Private Room A • Soundproof & Karaoke',
-      tags: ['Simonis 860 Blue', 'Aramith TV Pro', 'Private AC'],
-      pricePerHour: 85000,
-      sizeTag: '9ft Pro',
-      roomSection: 'VIP',
-      fallbackIcon: Icons.workspace_premium_rounded,
+      kode: 'VIP 01',
+      nama: 'Meja 01 • Rasson Ox 9ft',
+      kategori: 'VIP Room',
+      badge: 'VIP SUITE',
+      tag: 'IoT Ready',
+      status: _Status.tersedia,
+      labelStatus: 'Langsung Main',
+      deskripsi: 'Private Room A • Soundproof & Karaoke',
+      fitur: ['Simonis 860 Blue', 'Aramith TV Pro', 'Private AC'],
+      ukuran: '9ft Pro',
+      harga: 85000,
     ),
-    _ArenaTableItem(
+    _Meja(
       id: 2,
-      code: 'T-02',
-      name: 'Meja 02 • Brunswick Gold...',
-      category: 'Regular',
-      badgeText: 'REGULER OPEN',
-      subBadgeText: 'Non-Smoking',
-      statusLabel: 'Lampu Siap Nyala',
-      status: StatusMeja.tersedia,
-      specs: 'Main Hall Center • Akses Dekat Barista',
-      tags: ['Simonis 860 Blue', 'Master Chalk', 'Scoreboard LED'],
-      pricePerHour: 60000,
-      sizeTag: '9ft Classic',
-      roomSection: 'HALL',
-      fallbackIcon: Icons.sports_bar_rounded,
+      kode: 'T-02',
+      nama: 'Meja 02 • Brunswick Gold Crown',
+      kategori: 'Regular',
+      badge: 'REGULER OPEN',
+      tag: 'Non-Smoking',
+      status: _Status.tersedia,
+      labelStatus: 'Lampu Siap Nyala',
+      deskripsi: 'Main Hall Center • Akses Dekat Barista',
+      fitur: ['Simonis 860 Blue', 'Master Chalk', 'Scoreboard LED'],
+      ukuran: '9ft Classic',
+      harga: 60000,
     ),
-    _ArenaTableItem(
+    _Meja(
       id: 3,
-      code: 'T-03',
-      name: 'Meja 03 • Diamond Pro-A...',
-      category: 'Regular',
-      badgeText: 'REGULER OPEN',
-      subBadgeText: 'Selesai 20:30 WIB (~18 mnt)',
-      statusLabel: 'Antre Sesi 20:30',
-      status: StatusMeja.hampirSelesai,
-      specs: 'Arena Barat • Side Bench Lounger',
-      tags: ['Simonis 760', 'Aramith Premier', 'Carbon Cues Ready'],
-      pricePerHour: 55000,
-      sizeTag: '9ft Pro',
-      roomSection: 'HALL',
-      fallbackIcon: Icons.schedule_rounded,
+      kode: 'T-03',
+      nama: 'Meja 03 • Diamond Pro-America',
+      kategori: 'Regular',
+      badge: 'REGULER OPEN',
+      tag: '',
+      status: _Status.hampirSelesai,
+      labelStatus: 'Antre Sesi',
+      deskripsi: 'Arena Barat • Side Bench Lounger',
+      fitur: ['Simonis 760', 'Aramith Premier', 'Carbon Cues Ready'],
+      ukuran: '9ft Pro',
+      harga: 55000,
     ),
-    _ArenaTableItem(
+    _Meja(
       id: 4,
-      code: 'SNK-04',
-      name: 'Meja 04 • Star Tourname...',
-      category: 'Snooker',
-      badgeText: 'SNOOKER 12FT',
-      subBadgeText: 'Heated Slate ON',
-      statusLabel: 'Tersedia',
-      status: StatusMeja.tersedia,
-      specs: 'Khusus Snooker • Ruang Khusus Akustik',
-      tags: ['Strachan 6811', 'Steel Block Cushions', 'Extension Cues'],
-      pricePerHour: 110000,
-      sizeTag: '12ft Star',
-      roomSection: 'SNOOKER',
-      fallbackIcon: Icons.grid_on_rounded,
-    ),
-    _ArenaTableItem(
-      id: 5,
-      code: 'VIP 05',
-      name: 'Meja 05 • Rasson VIP Lounge',
-      category: 'VIP Room',
-      badgeText: 'VIP SUITE',
-      subBadgeText: 'IoT Ready',
-      statusLabel: 'Tersedia',
-      status: StatusMeja.tersedia,
-      specs: 'Private Room B • Sofa & Smart TV',
-      tags: ['Simonis 860 Blue', 'Private AC'],
-      pricePerHour: 85000,
-      sizeTag: '9ft Pro',
-      roomSection: 'VIP',
-      fallbackIcon: Icons.workspace_premium_rounded,
-    ),
-    _ArenaTableItem(
-      id: 6,
-      code: 'VIP 06',
-      name: 'Meja 06 • Brunswick VIP',
-      category: 'VIP Room',
-      badgeText: 'VIP SUITE',
-      subBadgeText: 'IoT Ready',
-      statusLabel: 'Tersedia',
-      status: StatusMeja.tersedia,
-      specs: 'Private Room C • Soundproof',
-      tags: ['Simonis 860 Blue', 'Aramith TV Pro'],
-      pricePerHour: 85000,
-      sizeTag: '9ft Pro',
-      roomSection: 'VIP',
-      fallbackIcon: Icons.workspace_premium_rounded,
-    ),
-    _ArenaTableItem(
-      id: 7,
-      code: 'VIP 07',
-      name: 'Meja 07 • Executive Suite',
-      category: 'VIP Room',
-      badgeText: 'VIP SUITE',
-      subBadgeText: 'Terpakai',
-      statusLabel: 'Terpakai',
-      status: StatusMeja.terpakai,
-      specs: 'Private Room D • Sedang Dimainkan',
-      tags: ['Simonis 860 Blue', 'Private AC'],
-      pricePerHour: 85000,
-      sizeTag: '9ft Pro',
-      roomSection: 'VIP',
-      fallbackIcon: Icons.lock_outline,
-    ),
-    _ArenaTableItem(
-      id: 8,
-      code: 'T-08',
-      name: 'Meja 08 • Open Hall East',
-      category: 'Regular',
-      badgeText: 'REGULER OPEN',
-      subBadgeText: 'Non-Smoking',
-      statusLabel: 'Tersedia',
-      status: StatusMeja.tersedia,
-      specs: 'Main Hall Timur • Dekat Lounge',
-      tags: ['Simonis 860 Blue', 'Master Chalk'],
-      pricePerHour: 60000,
-      sizeTag: '9ft Classic',
-      roomSection: 'HALL',
-      fallbackIcon: Icons.sports_bar_rounded,
-    ),
-    _ArenaTableItem(
-      id: 9,
-      code: 'T-09',
-      name: 'Meja 09 • Open Hall Corner',
-      category: 'Regular',
-      badgeText: 'REGULER OPEN',
-      subBadgeText: 'Non-Smoking',
-      statusLabel: 'Tersedia',
-      status: StatusMeja.tersedia,
-      specs: 'Main Hall Sudut • Pencahayaan Pro',
-      tags: ['Simonis 860 Blue', 'Scoreboard LED'],
-      pricePerHour: 60000,
-      sizeTag: '9ft Classic',
-      roomSection: 'HALL',
-      fallbackIcon: Icons.sports_bar_rounded,
+      kode: 'SNK-04',
+      nama: 'Meja 04 • Star Tournament 12ft',
+      kategori: 'Snooker',
+      badge: 'SNOOKER 12FT',
+      tag: 'Heated Slate ON',
+      status: _Status.tersedia,
+      labelStatus: 'Tersedia',
+      deskripsi: 'Khusus Snooker • Ruang Khusus Akustik',
+      fitur: ['Strachan 6811', 'Steel Block Cushions', 'Extension Cues'],
+      ukuran: '12ft Star',
+      harga: 110000,
     ),
   ];
 
-  // ============================================================
-  // DATA: ambil dari API, ubah bentuk, filter
-  // ============================================================
-
-  /// Data yang dipakai layar: dari API kalau ada, kalau tidak data cadangan.
-  List<_ArenaTableItem> get _activeTables =>
-      _apiTables.isNotEmpty ? _apiTables : _fallbackTables;
-
-  /// Meja yang sedang dipilih user.
-  _ArenaTableItem get _selectedTable {
-    final semua = _activeTables;
-    for (final meja in semua) {
-      if (meja.id == _selectedTableId) return meja;
-    }
-    return semua.first; // kalau tidak ketemu, pakai meja pertama
-  }
-
-  /// Daftar meja setelah disaring oleh kategori dan kolom pencarian.
-  List<_ArenaTableItem> get _filteredTables {
-    final kataKunci = _searchCtrl.text.trim().toLowerCase();
-
-    return _activeTables.where((meja) {
-      final cocokKategori =
-          _selectedCategory == 'Semua' || meja.category == _selectedCategory;
-
-      final cocokPencarian = kataKunci.isEmpty ||
-          meja.name.toLowerCase().contains(kataKunci) ||
-          meja.code.toLowerCase().contains(kataKunci) ||
-          meja.category.toLowerCase().contains(kataKunci) ||
-          meja.specs.toLowerCase().contains(kataKunci);
-
-      return cocokKategori && cocokPencarian;
-    }).toList();
-  }
-
+  // ------------------------------------------------------------
+  // SIKLUS HIDUP
+  // ------------------------------------------------------------
   @override
   void initState() {
     super.initState();
-    _notifierMilikSendiri = widget.notifier == null;
-    _bookingNotifier = widget.notifier ?? BookingNotifier();
-    _loadInitialData();
-    _searchCtrl.addListener(() => setState(() {}));
+    _siapkanJadwal();
+    _muatMeja();
   }
 
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    // Hanya dibuang kalau notifier dibuat oleh halaman ini sendiri.
-    if (_notifierMilikSendiri) {
-      _bookingNotifier.dispose();
-    }
-    super.dispose();
+  /// Menyusun tanggal dan jam berdasarkan waktu sekarang.
+  void _siapkanJadwal() {
+    final sekarang = DateTime.now();
+
+    _hari = [
+      sekarang,
+      sekarang.add(const Duration(days: 1)),
+      sekarang.add(const Duration(days: 2)),
+    ];
+
+    final jamBerikut1 = (sekarang.hour + 1) % 24;
+    final jamBerikut2 = (sekarang.hour + 2) % 24;
+    final jamSekarang = '${_dua(sekarang.hour)}:${_dua(sekarang.minute)}';
+
+    _jamMulai = [
+      jamSekarang,
+      '${_dua(jamBerikut1)}:00',
+      '${_dua(jamBerikut2)}:00',
+    ];
+    _labelJam = [
+      'Main Sekarang ($jamSekarang)',
+      '${_dua(jamBerikut1)}:00 WIB',
+      '${_dua(jamBerikut2)}:00 WIB',
+    ];
   }
 
-  Future<void> _loadInitialData() async {
-    await Future.wait([
-      _loadTablesFromApi(),
-      _bookingNotifier.loadBookings(userId: UserInfo.userId),
-    ]);
-  }
+  String _dua(int angka) => angka.toString().padLeft(2, '0');
 
-  Future<void> _loadTablesFromApi() async {
+  // ------------------------------------------------------------
+  // AMBIL DATA MEJA DARI API
+  // ------------------------------------------------------------
+  Future<void> _muatMeja() async {
     setState(() {
-      _isLoadingTables = true;
-      _tableError = null;
+      _sedangMuat = true;
+      _pesanError = null;
     });
 
     try {
-      final List<Meja> dataApi = await _tableService.getTables();
+      final respon = await _dio.get(_endpointMeja);
+      final data = respon.data;
 
-      // Ubah tiap data API menjadi bentuk yang dipakai layar.
-      final hasil = <_ArenaTableItem>[];
-      for (int i = 0; i < dataApi.length; i++) {
-        hasil.add(_ubahMejaDariApi(dataApi[i], i + 1));
+      // API bisa mengirim daftar langsung, atau dibungkus {"data": [...]}.
+      List<dynamic> daftar = [];
+      if (data is List) {
+        daftar = data;
+      } else if (data is Map) {
+        final isi = data['data'] ?? data['meja'] ?? data['items'];
+        if (isi is List) {
+          daftar = isi;
+        }
+      }
+
+      final hasil = <_Meja>[];
+      for (int i = 0; i < daftar.length; i++) {
+        final item = daftar[i];
+        if (item is Map) {
+          hasil.add(_ubahJadiMeja(Map<String, dynamic>.from(item), i + 1));
+        }
       }
 
       if (!mounted) return;
       setState(() {
-        _apiTables = hasil;
-        // Kalau meja yang dipilih tidak ada di data baru, pilih meja pertama.
-        final masihAda = hasil.any((meja) => meja.id == _selectedTableId);
-        if (hasil.isNotEmpty && !masihAda) {
-          _selectedTableId = hasil.first.id;
-        }
+        _dataApi = hasil;
+        _apiTersambung = true;
+        _pilihMejaAwalKalauPerlu();
+      });
+    } on DioException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _apiTersambung = false;
+        _pesanError = _jelaskanError(e);
+        _pilihMejaAwalKalauPerlu();
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _tableError = e.toString().replaceFirst('Exception: ', '');
+        _apiTersambung = false;
+        _pesanError = 'Terjadi kesalahan: $e';
+        _pilihMejaAwalKalauPerlu();
       });
     } finally {
       if (mounted) {
-        setState(() => _isLoadingTables = false);
+        setState(() => _sedangMuat = false);
       }
     }
   }
 
-  /// Membaca teks dari objek API. Dicoba satu per satu nama field-nya.
-  /// Kalau field tidak ada atau kosong, dipakai nilai [bawaan].
-  String _bacaTeks(List<dynamic Function()> pembaca, String bawaan) {
-    for (final baca in pembaca) {
-      try {
-        final nilai = baca();
-        if (nilai != null && nilai.toString().trim().isNotEmpty) {
-          return nilai.toString().trim();
-        }
-      } catch (_) {
-        // Field ini tidak ada di objek, lanjut coba field berikutnya.
+  /// Kalau belum ada meja terpilih (atau meja terpilih sudah tidak ada),
+  /// pilih meja pertama yang tersedia.
+  void _pilihMejaAwalKalauPerlu() {
+    final semua = _semuaMeja;
+    if (semua.isEmpty) return;
+
+    final masihAda = semua.any((m) => m.id == _idDipilih);
+    if (masihAda) return;
+
+    for (final meja in semua) {
+      if (meja.status == _Status.tersedia) {
+        _idDipilih = meja.id;
+        return;
       }
     }
-    return bawaan;
+    _idDipilih = semua.first.id;
   }
 
-  /// Sama seperti _bacaTeks, tetapi hasilnya angka (misalnya harga atau id).
-  int _bacaAngka(List<dynamic Function()> pembaca, int bawaan) {
-    for (final baca in pembaca) {
-      try {
-        final nilai = baca();
-        if (nilai == null) continue;
-        if (nilai is num) return nilai.toInt();
+  String _jelaskanError(DioException e) {
+    if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout) {
+      return 'koneksi terlalu lambat';
+    }
+    if (e.type == DioExceptionType.connectionError) {
+      return 'tidak bisa tersambung (jika di Chrome, kemungkinan diblokir CORS)';
+    }
+    final kode = e.response?.statusCode;
+    if (kode == 404) return 'resource $_endpointMeja tidak ditemukan (404)';
+    if (kode != null) return 'server menjawab kode $kode';
+    return e.message ?? 'kesalahan tidak diketahui';
+  }
 
-        final teks = nilai.toString().trim();
-        final desimal = double.tryParse(teks);
-        if (desimal != null) return desimal.toInt();
+  // ------------------------------------------------------------
+  // MENGUBAH DATA API MENJADI _Meja
+  // ------------------------------------------------------------
 
-        // Buang huruf dan simbol, contoh: "Rp 60.000" menjadi 60000.
-        final hanyaAngka = teks.replaceAll(RegExp(r'[^0-9]'), '');
-        final hasil = int.tryParse(hanyaAngka);
-        if (hasil != null) return hasil;
-      } catch (_) {
-        // Field ini tidak ada di objek, lanjut coba field berikutnya.
+  /// Mengambil nilai pertama yang ada dari beberapa kemungkinan nama field.
+  dynamic _ambil(Map<String, dynamic> data, List<String> daftarKunci) {
+    for (final kunci in daftarKunci) {
+      final nilai = data[kunci];
+      if (nilai != null && nilai.toString().trim().isNotEmpty) {
+        return nilai;
       }
     }
-    return bawaan;
+    return null;
   }
 
-  /// Mengubah teks status dari API menjadi StatusMeja.
-  StatusMeja _tentukanStatus(String teks) {
+  String _teks(Map<String, dynamic> data, List<String> daftarKunci, String bawaan) {
+    final nilai = _ambil(data, daftarKunci);
+    return nilai == null ? bawaan : nilai.toString().trim();
+  }
+
+  int _angka(Map<String, dynamic> data, List<String> daftarKunci, int bawaan) {
+    final nilai = _ambil(data, daftarKunci);
+    if (nilai == null) return bawaan;
+    if (nilai is num) return nilai.toInt();
+
+    final teks = nilai.toString().trim();
+    final desimal = double.tryParse(teks);
+    if (desimal != null) return desimal.toInt();
+
+    // Buang huruf dan simbol, contoh: "Rp 60.000" menjadi 60000.
+    final hanyaAngka = teks.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(hanyaAngka) ?? bawaan;
+  }
+
+  _Status _tentukanStatus(String teks) {
     final s = teks.toLowerCase();
     if (s.contains('terpakai') ||
+        s.contains('dipakai') ||
+        s.contains('penuh') ||
         s.contains('booked') ||
-        s.contains('occupied') ||
-        s.contains('dipakai')) {
-      return StatusMeja.terpakai;
+        s.contains('occupied')) {
+      return _Status.terpakai;
     }
     if (s.contains('antre') || s.contains('hampir') || s.contains('soon')) {
-      return StatusMeja.hampirSelesai;
+      return _Status.hampirSelesai;
     }
-    return StatusMeja.tersedia;
+    return _Status.tersedia;
   }
 
-  /// Teks status yang ditampilkan di kartu.
-  String _labelStatus(StatusMeja status) {
-    if (status == StatusMeja.terpakai) return 'Terpakai';
-    if (status == StatusMeja.hampirSelesai) return 'Antre Sesi';
-    return 'Langsung Main';
-  }
+  _Meja _ubahJadiMeja(Map<String, dynamic> data, int urutan) {
+    final id = _angka(data, ['id', 'meja_id', 'id_meja'], urutan);
 
-  /// Mengubah satu data Meja dari API menjadi _ArenaTableItem.
-  _ArenaTableItem _ubahMejaDariApi(Meja meja, int urutan) {
-    // "dynamic" dipakai supaya kita bisa mencoba beberapa nama field
-    // tanpa harus tahu persis isi class Meja.
-    final dynamic data = meja;
-
-    final id = _bacaAngka([() => data.id, () => data.meja_id], urutan);
-
-    final nama = _bacaTeks(
-      [
-        () => data.nama_meja,
-        () => data.nomor_meja,
-        () => data.nama,
-        () => data.name,
-      ],
-      'Meja ${urutan.toString().padLeft(2, '0')}',
+    final namaMentah = _teks(
+      data,
+      ['nama_meja', 'nama', 'name', 'nomor_meja', 'no_meja'],
+      'Meja ${_dua(urutan)}',
     );
-
-    final kategoriApi = _bacaTeks(
-      [() => data.kategori, () => data.tipe, () => data.jenis],
+    final kategoriMentah = _teks(
+      data,
+      ['tipe_meja', 'kategori', 'tipe', 'jenis', 'type', 'category'],
       'Regular',
-    );
+    ).toLowerCase();
+    final statusMentah = _teks(data, ['status', 'kondisi'], 'tersedia');
 
-    final statusApi = _bacaTeks([() => data.status], 'tersedia');
+    final adalahVip = kategoriMentah.contains('vip');
+    final adalahSnooker = kategoriMentah.contains('snooker');
 
-    final harga = _bacaAngka(
-      [
-        () => data.harga_per_jam,
-        () => data.tarif_per_jam,
-        () => data.tarif,
-        () => data.harga,
-      ],
-      60000,
-    );
+    // Nomor meja: ambil angka dari nama, kalau tidak ada pakai id.
+    final angkaDiNama = RegExp(r'\d+').firstMatch(namaMentah)?.group(0);
+    final nomor = _dua(int.tryParse(angkaDiNama ?? '') ?? id);
 
-    // Tentukan jenis meja dari teks kategori.
-    final kategoriKecil = kategoriApi.toLowerCase();
-    final isVip = kategoriKecil.contains('vip');
-    final isSnooker = kategoriKecil.contains('snooker');
+    // Nama yang ditampilkan.
+    final hanyaAngka = RegExp(r'^\d+$').hasMatch(namaMentah);
+    String nama;
+    if (hanyaAngka) {
+      nama = 'Meja $nomor';
+    } else if (namaMentah.toLowerCase().contains('meja')) {
+      nama = namaMentah;
+    } else {
+      nama = 'Meja $nomor • $namaMentah';
+    }
 
-    final nomor = id.toString().padLeft(2, '0');
-    final status = _tentukanStatus(statusApi);
+    final status = _tentukanStatus(statusMentah);
+    String labelStatus = 'Langsung Main';
+    if (status == _Status.hampirSelesai) labelStatus = 'Antre Sesi';
+    if (status == _Status.terpakai) labelStatus = 'Terpakai';
 
+    // Nilai bawaan berdasarkan jenis meja.
     String kategori = 'Regular';
     String kode = 'T-$nomor';
     String badge = 'REGULER OPEN';
-    String bagian = 'HALL';
-    String ukuran = '9ft Pro';
-    IconData ikon = Icons.sports_bar_rounded;
-    List<String> tag = ['Simonis 860 Blue', 'Master Chalk'];
+    String tag = 'Non-Smoking';
+    String ukuran = '9ft Classic';
+    String deskripsiBawaan = 'Main Hall • Akses Dekat Barista';
+    List<String> fitur = ['Simonis 860 Blue', 'Master Chalk', 'Scoreboard LED'];
+    int hargaBawaan = 60000;
 
-    if (isVip) {
+    if (adalahVip) {
       kategori = 'VIP Room';
       kode = 'VIP $nomor';
       badge = 'VIP SUITE';
-      bagian = 'VIP';
-      ikon = Icons.workspace_premium_rounded;
-      tag = ['Simonis 860 Blue', 'Private AC'];
-    } else if (isSnooker) {
+      tag = 'IoT Ready';
+      ukuran = '9ft Pro';
+      deskripsiBawaan = 'Private Room • Soundproof & Karaoke';
+      fitur = ['Simonis 860 Blue', 'Aramith TV Pro', 'Private AC'];
+      hargaBawaan = 85000;
+    } else if (adalahSnooker) {
       kategori = 'Snooker';
       kode = 'SNK-$nomor';
       badge = 'SNOOKER 12FT';
-      bagian = 'SNOOKER';
+      tag = 'Heated Slate ON';
       ukuran = '12ft Star';
-      ikon = Icons.grid_on_rounded;
+      deskripsiBawaan = 'Khusus Snooker • Ruang Khusus Akustik';
+      fitur = ['Strachan 6811', 'Steel Block Cushions', 'Extension Cues'];
+      hargaBawaan = 110000;
     }
 
-    return _ArenaTableItem(
+    return _Meja(
       id: id,
-      code: kode,
-      name: nama.contains('•') ? nama : '$kode • $nama',
-      category: kategori,
-      badgeText: badge,
-      subBadgeText: isVip ? 'IoT Ready' : 'Non-Smoking',
-      statusLabel: _labelStatus(status),
+      kode: kode,
+      nama: nama,
+      kategori: kategori,
+      badge: badge,
+      tag: tag,
       status: status,
-      specs: 'Senayan Arena Lt. 3 • $kategori',
-      tags: tag,
-      pricePerHour: harga,
-      sizeTag: ukuran,
-      roomSection: bagian,
-      fallbackIcon: ikon,
+      labelStatus: labelStatus,
+      deskripsi: _teks(data, ['deskripsi', 'keterangan', 'description'], deskripsiBawaan),
+      fitur: fitur,
+      ukuran: ukuran,
+      harga: _angka(
+        data,
+        ['harga_per_jam', 'tarif_per_jam', 'tarif', 'harga', 'price'],
+        hargaBawaan,
+      ),
     );
   }
 
-  // ============================================================
-  // FUNGSI BANTU
-  // ============================================================
+  // ------------------------------------------------------------
+  // DATA YANG DIPAKAI LAYAR
+  // ------------------------------------------------------------
 
-  /// Mengubah angka menjadi format rupiah. Contoh: 85000 menjadi "Rp 85.000".
-  String _formatRupiah(int jumlah) {
+  /// Data dari API kalau ada isinya, kalau tidak pakai data contoh.
+  List<_Meja> get _semuaMeja => _dataApi.isNotEmpty ? _dataApi : _dataContoh;
+
+  bool get _pakaiDataContoh => _dataApi.isEmpty;
+
+  _Meja get _mejaTerpilih {
+    final semua = _semuaMeja;
+    for (final meja in semua) {
+      if (meja.id == _idDipilih) return meja;
+    }
+    return semua.first;
+  }
+
+  /// Meja setelah disaring kategori dan kolom pencarian.
+  List<_Meja> get _mejaTampil {
+    final kunci = _kataKunci.trim().toLowerCase();
+
+    return _semuaMeja.where((meja) {
+      final cocokKategori =
+          _kategoriDipilih == 'Semua' || meja.kategori == _kategoriDipilih;
+      final cocokCari = kunci.isEmpty ||
+          meja.nama.toLowerCase().contains(kunci) ||
+          meja.kode.toLowerCase().contains(kunci) ||
+          meja.kategori.toLowerCase().contains(kunci);
+      return cocokKategori && cocokCari;
+    }).toList();
+  }
+
+  // ------------------------------------------------------------
+  // FUNGSI BANTU
+  // ------------------------------------------------------------
+  String _rupiah(int jumlah) {
     final digit = jumlah.toString();
     final hasil = StringBuffer();
     for (int i = 0; i < digit.length; i++) {
@@ -545,336 +511,241 @@ class _HomePageState extends State<HomePage> {
     return 'Rp ${hasil.toString()}';
   }
 
-  void _showSnack(String pesan) {
+  void _tampilkanPesan(String pesan) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(pesan), behavior: SnackBarBehavior.floating),
     );
   }
 
-  /// Dipanggil saat user menekan sebuah meja (di denah atau di daftar).
-  void _pilihMeja(_ArenaTableItem meja) {
-    if (meja.status == StatusMeja.terpakai) {
-      _showSnack('${meja.name} sedang terpakai');
+  void _pilihMeja(_Meja meja) {
+    if (meja.status == _Status.terpakai) {
+      _tampilkanPesan('${meja.nama} sedang terpakai');
       return;
     }
-    setState(() => _selectedTableId = meja.id);
+    setState(() => _idDipilih = meja.id);
   }
 
-  Color _warnaStatus(StatusMeja status) {
-    return status == StatusMeja.tersedia ? _brandBlue : _textSecondary;
+  /// Tombol "Lanjut": buka tab Booking (diatur oleh MainShell).
+  void _lanjutBooking() {
+    final aksi = widget.onBookNow;
+    if (aksi != null) {
+      aksi();
+    } else {
+      _tampilkanPesan('Buka tab Booking untuk melanjutkan');
+    }
   }
 
-  /// Label kecil berwarna (dipakai untuk badge dan tag).
-  Widget _labelKecil(
-    String teks, {
-    required Color warnaLatar,
-    required Color warnaTeks,
-    double ukuran = 10,
-    FontWeight berat = FontWeight.w700,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: warnaLatar,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        teks,
-        style: TextStyle(color: warnaTeks, fontSize: ukuran, fontWeight: berat),
-      ),
-    );
+  /// Banner promo: buka tab Member (diatur oleh MainShell).
+  void _bukaMembership() {
+    final aksi = widget.onOpenMembership;
+    if (aksi != null) {
+      aksi();
+    }
+  }
+
+  Color _warnaStatus(_Status status) {
+    return status == _Status.tersedia ? _biru : _teksKedua;
   }
 
   // ============================================================
-  // BAGIAN TAMPILAN
+  // TAMPILAN
   // ============================================================
-
-  // ---------- Header atas (nama aplikasi + tombol akun) ----------
-  Widget _buildTopHeader() {
-    final adaNama = _namaUser.isNotEmpty;
-    final jumlahBooking = _bookingNotifier.bookings.length;
-
+  @override
+  Widget build(BuildContext context) {
+    // Halaman ini hanya "isi" tab Home. Header atas dan menu bawah
+    // sudah disediakan oleh MainShell, jadi tidak dibuat lagi di sini.
     return Container(
-      color: _cardBg,
-      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      color: _bgPage,
+      child: Column(
         children: [
-          const Row(
-            children: [
-              Icon(Icons.sports_bar_rounded, color: _brandBlue, size: 18),
-              SizedBox(width: 8),
-              Text(
-                'BILLIARDZ',
-                style: TextStyle(
-                  color: _brandBlue,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.4,
-                ),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              // Lonceng: angka di atasnya = jumlah booking tersimpan.
-              IconButton(
-                onPressed: () => _showSnack('Total booking tersimpan: $jumlahBooking'),
-                icon: Badge(
-                  isLabelVisible: jumlahBooking > 0,
-                  label: Text('$jumlahBooking'),
-                  child: const Icon(
-                    Icons.notifications_none_rounded,
-                    color: _textPrimary,
-                    size: 22,
+          Expanded(
+            child: RefreshIndicator(
+              color: _biru,
+              onRefresh: _muatMeja,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                children: [
+                  _buildKartuOutlet(),
+                  const SizedBox(height: 20),
+                  _buildJadwal(),
+                  const SizedBox(height: 16),
+                  _buildBarisKategori(),
+                  const SizedBox(height: 16),
+                  _buildKartuDenah(),
+                  const SizedBox(height: 20),
+                  _buildJudulDaftar(),
+                  const SizedBox(height: 8),
+                  _buildInfoApi(),
+                  const SizedBox(height: 10),
+                  _buildIsiDaftar(),
+                  const SizedBox(height: 4),
+                  GestureDetector(
+                    onTap: _bukaMembership,
+                    child: _buildBannerPromo(),
                   ),
-                ),
+                ],
               ),
-              // Tombol akun: buka tab Profil.
-              TextButton.icon(
-                onPressed: () => setState(() => _currentIndex = 4),
-                icon: Icon(
-                  adaNama ? Icons.person : Icons.login,
-                  size: 16,
-                  color: _brandBlue,
-                ),
-                label: Text(
-                  adaNama ? _namaUser : 'Login',
-                  style: const TextStyle(
-                    color: _brandBlue,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
+          _buildBarRingkasan(),
         ],
       ),
     );
   }
 
-  // ---------- Sapaan + meja yang sedang dipilih ----------
-  Widget _buildGreetingSection() {
-    final meja = _selectedTable;
-    final mejaSiap = meja.status == StatusMeja.tersedia;
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _namaUser.isNotEmpty ? 'Halo, $_namaUser!' : 'Selamat Datang!',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: _textPrimary,
-                ),
-              ),
-              const SizedBox(height: 2),
-              const Text(
-                'Pilih meja dan jadwal, lalu booking langsung dari HP.',
-                style: TextStyle(fontSize: 12, color: _textSecondary),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        // Chip: meja yang sedang dipilih (hijau = siap, kuning = antre/terpakai)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: mejaSiap ? const Color(0xFFE6F4EA) : const Color(0xFFFFF3CD),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                mejaSiap ? Icons.check_circle : Icons.schedule,
-                size: 14,
-                color: mejaSiap ? Colors.green[800] : Colors.amber[900],
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'Meja ${meja.code}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: _textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   // ---------- Kartu outlet ----------
-  Widget _buildOutletCard() {
-    final semua = _activeTables;
+  Widget _buildKartuOutlet() {
+    final semua = _semuaMeja;
     final total = semua.length;
-    final jumlahTersedia =
-        semua.where((m) => m.status == StatusMeja.tersedia).length;
-    final jumlahHampir =
-        semua.where((m) => m.status == StatusMeja.hampirSelesai).length;
-    final jumlahTerpakai =
-        semua.where((m) => m.status == StatusMeja.terpakai).length;
+    final tersedia = semua.where((m) => m.status == _Status.tersedia).length;
+    final hampir = semua.where((m) => m.status == _Status.hampirSelesai).length;
+    final terpakai = semua.where((m) => m.status == _Status.terpakai).length;
 
     // Persentase meja yang siap main (0.0 sampai 1.0).
-    final rasio = total == 0 ? 0.0 : jumlahTersedia / total;
+    final rasio = total == 0 ? 0.0 : tersedia / total;
     final persen = (rasio * 100).round();
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _cardBg,
+        color: _lavender,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _borderLight),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Icon(Icons.storefront_outlined, size: 15, color: _brandBlue),
-              const SizedBox(width: 6),
-              const Text(
-                'OUTLET AKTIF',
-                style: TextStyle(
-                  color: _brandBlue,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const Spacer(),
-              OutlinedButton(
-                onPressed: _loadTablesFromApi,
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  side: const BorderSide(color: _borderLight),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Ganti Cabang',
-                      style: TextStyle(
-                        color: _brandBlue,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+              const Row(
+                children: [
+                  Icon(Icons.storefront_outlined, size: 14, color: _biru),
+                  SizedBox(width: 6),
+                  Text(
+                    'OUTLET AKTIF',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      color: _biru,
                     ),
-                    Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: _brandBlue),
-                  ],
+                  ),
+                ],
+              ),
+              GestureDetector(
+                onTap: _muatMeja,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Row(
+                    children: [
+                      Text(
+                        'Ganti Cabang',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: _teksUtama,
+                        ),
+                      ),
+                      Icon(Icons.keyboard_arrow_down, size: 14, color: _teksUtama),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           const Text(
             'Senayan Arena Lt. 3',
-            style: TextStyle(color: _textPrimary, fontSize: 20, fontWeight: FontWeight.w800),
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: _teksUtama,
+            ),
           ),
           const SizedBox(height: 2),
           const Text(
             'Fairground SCBD Lot 14, Gelora, Jakarta Pusat',
-            style: TextStyle(color: _textSecondary, fontSize: 12),
+            style: TextStyle(fontSize: 11, color: _teksKedua),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '• $jumlahTersedia dari $total Meja Kosong',
-                style: const TextStyle(
-                  color: _textPrimary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
+              Flexible(
+                child: Row(
+                  children: [
+                    const Icon(Icons.circle, size: 8, color: _biru),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        '$tersedia dari $total Meja Kosong',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: _teksUtama,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              _labelKecil(
-                '$persen% Siap Main',
-                warnaLatar: _brandBlueSoft,
-                warnaTeks: _brandBlue,
-                ukuran: 11,
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _biru.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '$persen% Siap Main',
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: _biru,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 8),
           ClipRRect(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
-              value: rasio.clamp(0.0, 1.0),
+              value: rasio.clamp(0.0, 1.0).toDouble(),
               minHeight: 6,
-              backgroundColor: _softSurface,
-              valueColor: const AlwaysStoppedAnimation<Color>(_brandBlue),
+              backgroundColor: Colors.grey.shade300,
+              valueColor: const AlwaysStoppedAnimation<Color>(_biru),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Wrap(
-            spacing: 14,
+            spacing: 12,
             runSpacing: 4,
             children: [
-              Text(
-                '• $jumlahTersedia Tersedia',
-                style: const TextStyle(color: _brandBlue, fontSize: 11, fontWeight: FontWeight.w600),
-              ),
-              Text(
-                '• $jumlahHampir Hampir Selesai',
-                style: const TextStyle(color: _textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
-              ),
-              Text(
-                '• $jumlahTerpakai Terpakai',
-                style: const TextStyle(color: _textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
-              ),
+              _legendaBulat(_biru, '$tersedia Tersedia'),
+              _legendaBulat(_biru.withValues(alpha: 0.35), '$hampir Hampir Selesai'),
+              _legendaBulat(Colors.grey.shade400, '$terpakai Terpakai'),
             ],
           ),
-          if (_tableError != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Mode cadangan lokal aktif: $_tableError',
-              style: const TextStyle(color: _textSecondary, fontSize: 11),
-            ),
-          ],
           const SizedBox(height: 12),
           TextField(
-            controller: _searchCtrl,
-            style: const TextStyle(color: _textPrimary, fontSize: 13),
+            onChanged: (nilai) => setState(() => _kataKunci = nilai),
+            style: const TextStyle(color: _teksUtama, fontSize: 12),
+            cursorColor: _biru,
             decoration: InputDecoration(
               hintText: 'Cari meja (cth. Meja 01, VIP, Snooker)',
-              hintStyle: const TextStyle(color: _textSecondary, fontSize: 12.5),
-              prefixIcon: const Icon(Icons.search, color: _textSecondary, size: 20),
-              suffixIcon: _searchCtrl.text.isEmpty
-                  ? null
-                  : IconButton(
-                      onPressed: () => _searchCtrl.clear(),
-                      icon: const Icon(Icons.close, size: 18),
-                    ),
+              hintStyle: const TextStyle(fontSize: 12, color: _teksKedua),
+              prefixIcon: const Icon(Icons.search, size: 20, color: _teksUtama),
               filled: true,
-              fillColor: _bgPage,
-              isDense: true,
+              fillColor: Colors.white,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: _borderLight),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: _borderLight),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: _brandBlue, width: 1.4),
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
               ),
             ),
           ),
@@ -883,8 +754,23 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _legendaBulat(Color warna, String teks) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.circle, size: 7, color: warna),
+        const SizedBox(width: 4),
+        Text(teks, style: const TextStyle(fontSize: 10, color: _teksKedua)),
+      ],
+    );
+  }
+
   // ---------- Jadwal sesi main ----------
-  Widget _buildScheduleSection() {
+  Widget _buildJadwal() {
+    final semua = _semuaMeja;
+    final tersedia = semua.where((m) => m.status == _Status.tersedia).length;
+    const labelHari = ['HARI INI', 'BESOK', 'LUSA'];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -893,188 +779,193 @@ class _HomePageState extends State<HomePage> {
           children: [
             Text(
               'Jadwal Sesi Main',
-              style: TextStyle(color: _textPrimary, fontSize: 15, fontWeight: FontWeight.w800),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: _teksUtama,
+              ),
             ),
             Text(
               'WIB (Jakarta)',
-              style: TextStyle(color: _textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: _biru,
+              ),
             ),
           ],
         ),
         const SizedBox(height: 10),
-        // Tiga kartu tanggal
-        Row(
-          children: List.generate(_scheduleDays.length, (index) {
-            final hari = _scheduleDays[index];
-            final dipilih = _selectedDayIndex == index;
-            final adalahTerakhir = index == _scheduleDays.length - 1;
+        SizedBox(
+          height: 84,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: labelHari.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final dipilih = _hariDipilih == index;
+              final tanggal = _hari[index];
+              final teksTanggal = '${tanggal.day} ${_namaBulan[tanggal.month - 1]}';
+              // Hari ini: jumlah meja tersedia. Hari lain: semua meja.
+              final jumlah = index == 0 ? tersedia : semua.length;
 
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(right: adalahTerakhir ? 0 : 8),
-                child: GestureDetector(
-                  onTap: () => setState(() => _selectedDayIndex = index),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: dipilih ? _brandBlue : _cardBg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: dipilih ? _brandBlue : _borderLight),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          hari.label,
-                          style: TextStyle(
-                            color: dipilih ? Colors.white70 : _textSecondary,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          hari.tanggal,
-                          style: TextStyle(
-                            color: dipilih ? Colors.white : _textPrimary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        _labelKecil(
-                          hari.jumlahMeja,
-                          warnaLatar: dipilih
-                              ? Colors.white.withValues(alpha: 0.18)
-                              : _softSurface,
-                          warnaTeks: dipilih ? Colors.white : _brandBlue,
-                        ),
-                      ],
-                    ),
+              return GestureDetector(
+                onTap: () => setState(() => _hariDipilih = index),
+                child: Container(
+                  width: 108,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: dipilih ? _biru : _lavender,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                ),
-              ),
-            );
-          }),
-        ),
-        const SizedBox(height: 10),
-        // Tombol jam
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: List.generate(_timeSlots.length, (index) {
-              final dipilih = _selectedSlotIndex == index;
-
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: GestureDetector(
-                  onTap: () => setState(() => _selectedSlotIndex = index),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: dipilih ? _brandBlue : _cardBg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: dipilih ? _brandBlue : _borderLight),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Ikon petir hanya untuk "Main Sekarang"
-                        if (index == 0) ...[
-                          Icon(
-                            Icons.bolt_rounded,
-                            size: 15,
-                            color: dipilih ? Colors.white : _brandBlue,
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        Text(
-                          _timeSlots[index],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        labelHari[index],
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: dipilih ? Colors.white70 : _teksKedua,
+                        ),
+                      ),
+                      Text(
+                        teksTanggal,
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: dipilih ? Colors.white : _teksUtama,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: dipilih
+                              ? Colors.white.withValues(alpha: 0.2)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '$jumlah Meja',
                           style: TextStyle(
-                            color: dipilih ? Colors.white : _textPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            color: dipilih ? Colors.white : _teksKedua,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               );
-            }),
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _labelJam.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) => _buildPil(
+              label: _labelJam[index],
+              dipilih: _jamDipilih == index,
+              ikon: index == 0 ? Icons.bolt : null,
+              onTap: () => setState(() => _jamDipilih = index),
+            ),
           ),
         ),
       ],
     );
   }
 
+  /// Tombol bulat kecil (dipakai untuk pilihan jam dan kategori).
+  Widget _buildPil({
+    required String label,
+    required bool dipilih,
+    required VoidCallback onTap,
+    IconData? ikon,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: dipilih ? _biru : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: dipilih ? _biru : _garis),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (ikon != null) ...[
+              Icon(ikon, size: 14, color: dipilih ? Colors.white : _biru),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: dipilih ? Colors.white : _teksUtama,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ---------- Filter kategori ----------
-  Widget _buildFilterRow() {
+  Widget _buildBarisKategori() {
+    final semua = _semuaMeja;
+
+    String labelKategori(String kategori) {
+      if (kategori == 'Semua') return 'Semua (${semua.length})';
+      final jumlah = semua.where((m) => m.kategori == kategori).length;
+      return '$kategori ($jumlah)';
+    }
+
     return Row(
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: _categories.map((kategori) {
-                final dipilih = _selectedCategory == kategori;
-                final teks =
-                    kategori == 'Semua' ? 'Semua (${_activeTables.length})' : kategori;
-
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () => setState(() => _selectedCategory = kategori),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: dipilih ? _brandBlue : _cardBg,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: dipilih ? _brandBlue : _borderLight),
-                      ),
-                      child: Text(
-                        teks,
-                        style: TextStyle(
-                          color: dipilih ? Colors.white : _textPrimary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
+          child: SizedBox(
+            height: 38,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _daftarKategori.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final kategori = _daftarKategori[index];
+                return _buildPil(
+                  label: labelKategori(kategori),
+                  dipilih: _kategoriDipilih == kategori,
+                  onTap: () => setState(() => _kategoriDipilih = kategori),
                 );
-              }).toList(),
+              },
             ),
           ),
         ),
         const SizedBox(width: 8),
-        // Tombol ganti tampilan: daftar atau grid
         Container(
+          padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
-            color: _cardBg,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _borderLight),
+            color: _lavender,
+            borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
             children: [
-              IconButton(
-                onPressed: () => setState(() => _isGridView = false),
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                padding: EdgeInsets.zero,
-                icon: Icon(
-                  Icons.view_agenda_outlined,
-                  size: 18,
-                  color: !_isGridView ? _brandBlue : _textSecondary,
-                ),
+              _tombolTampilan(
+                Icons.view_agenda_outlined,
+                !_tampilGrid,
+                () => setState(() => _tampilGrid = false),
               ),
-              IconButton(
-                onPressed: () => setState(() => _isGridView = true),
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                padding: EdgeInsets.zero,
-                icon: Icon(
-                  Icons.grid_view_rounded,
-                  size: 18,
-                  color: _isGridView ? _brandBlue : _textSecondary,
-                ),
+              _tombolTampilan(
+                Icons.grid_view,
+                _tampilGrid,
+                () => setState(() => _tampilGrid = true),
               ),
             ],
           ),
@@ -1083,18 +974,32 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _tombolTampilan(IconData ikon, bool aktif, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: aktif ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(ikon, size: 16, color: aktif ? _biru : _teksKedua),
+      ),
+    );
+  }
+
   // ---------- Denah arena ----------
-  Widget _buildArenaMapCard() {
-    final semua = _activeTables;
-    final mejaVip = semua.where((m) => m.roomSection == 'VIP').toList();
-    final mejaHall = semua.where((m) => m.roomSection != 'VIP').toList();
+  Widget _buildKartuDenah() {
+    final semua = _semuaMeja;
+    final mejaVip = semua.where((m) => m.kategori == 'VIP Room').toList();
+    final mejaLain = semua.where((m) => m.kategori != 'VIP Room').toList();
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _borderLight),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _garis),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1104,78 +1009,96 @@ class _HomePageState extends State<HomePage> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.map_outlined, size: 17, color: _brandBlue),
+                  Icon(Icons.map_outlined, size: 16, color: _biru),
                   SizedBox(width: 6),
                   Text(
                     'Denah Arena Mini (Live)',
-                    style: TextStyle(color: _textPrimary, fontSize: 14.5, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: _teksUtama,
+                    ),
                   ),
                 ],
               ),
               Text(
                 'TAP MEJA',
                 style: TextStyle(
-                  color: _textSecondary,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.4,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                  color: _biru,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: _bgPage,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _borderLight),
+              color: const Color(0xFFF5F6FB),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'VIP Private Suites',
-                  style: TextStyle(color: _textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: 10, color: _teksKedua),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: mejaVip.map(_buildKotakDenah).toList(),
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 6),
+                if (mejaVip.isEmpty)
+                  const Text(
+                    'Belum ada meja VIP',
+                    style: TextStyle(fontSize: 10, color: _teksKedua),
+                  )
+                else
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: mejaVip.map(_buildKotakDenah).toList(),
+                  ),
+                const SizedBox(height: 10),
                 const Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       'Main Open Hall & Snooker',
-                      style: TextStyle(color: _textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 10, color: _teksKedua),
                     ),
                     Text(
                       'Pendant Lamp On',
-                      style: TextStyle(color: _brandBlue, fontSize: 10.5, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        color: _biru,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: mejaHall.map(_buildKotakDenah).toList(),
-                ),
+                const SizedBox(height: 6),
+                if (mejaLain.isEmpty)
+                  const Text(
+                    'Belum ada meja',
+                    style: TextStyle(fontSize: 10, color: _teksKedua),
+                  )
+                else
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: mejaLain.map(_buildKotakDenah).toList(),
+                  ),
               ],
             ),
           ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 12,
-            runSpacing: 6,
+            runSpacing: 4,
             children: [
-              _legendaDenah(_brandBlue, 'Terpilih'),
-              _legendaDenah(_cardBg, 'Siap Main'),
-              _legendaDenah(_brandBlueSoft, 'Antre (<20m)'),
-              _legendaDenah(Colors.grey.shade300, 'Terisi'),
+              _legendaKotak(_biru, 'Terpilih'),
+              _legendaKotak(_biru.withValues(alpha: 0.15), 'Siap Main'),
+              _legendaKotak(const Color(0xFFE0E2F0), 'Antre (<20m)'),
+              _legendaKotak(Colors.grey.shade300, 'Terisi'),
             ],
           ),
         ],
@@ -1184,20 +1107,21 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// Satu kotak meja di dalam denah.
-  Widget _buildKotakDenah(_ArenaTableItem meja) {
-    final dipilih = meja.id == _selectedTableId;
+  Widget _buildKotakDenah(_Meja meja) {
+    final dipilih = meja.id == _idDipilih;
 
     // Warna kotak ditentukan oleh status meja.
-    Color warnaLatar = _cardBg; // tersedia
-    Color warnaTeks = _textPrimary;
+    Color warnaLatar = _biru.withValues(alpha: 0.12); // tersedia
+    Color warnaTeks = _biru;
     if (dipilih) {
-      warnaLatar = _brandBlue;
+      warnaLatar = _biru;
       warnaTeks = Colors.white;
-    } else if (meja.status == StatusMeja.hampirSelesai) {
-      warnaLatar = _brandBlueSoft;
-    } else if (meja.status == StatusMeja.terpakai) {
+    } else if (meja.status == _Status.hampirSelesai) {
+      warnaLatar = const Color(0xFFE0E2F0);
+      warnaTeks = _teksKedua;
+    } else if (meja.status == _Status.terpakai) {
       warnaLatar = Colors.grey.shade300;
-      warnaTeks = _textSecondary;
+      warnaTeks = Colors.grey.shade600;
     }
 
     return GestureDetector(
@@ -1208,13 +1132,18 @@ class _HomePageState extends State<HomePage> {
         decoration: BoxDecoration(
           color: warnaLatar,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: dipilih ? _brandBlue : _borderLight),
         ),
         child: Column(
           children: [
             Text(
-              meja.code,
-              style: TextStyle(color: warnaTeks, fontSize: 11, fontWeight: FontWeight.w800),
+              meja.kode,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: warnaTeks,
+              ),
             ),
             const SizedBox(height: 3),
             Icon(Icons.circle, size: 5, color: warnaTeks),
@@ -1224,268 +1153,401 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _legendaDenah(Color warna, String teks) {
+  Widget _legendaKotak(Color warna, String teks) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 10,
-          height: 10,
+          width: 9,
+          height: 9,
           decoration: BoxDecoration(
             color: warna,
             borderRadius: BorderRadius.circular(2),
-            border: Border.all(color: _borderLight),
           ),
         ),
         const SizedBox(width: 4),
+        Text(teks, style: const TextStyle(fontSize: 10, color: _teksKedua)),
+      ],
+    );
+  }
+
+  // ---------- Daftar meja ----------
+  Widget _buildJudulDaftar() {
+    return const Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
         Text(
-          teks,
-          style: const TextStyle(color: _textSecondary, fontSize: 10.5, fontWeight: FontWeight.w600),
+          'Daftar Meja Unggulan',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: _teksUtama,
+          ),
+        ),
+        Text(
+          'Diurutkan: Tersedia Sekarang',
+          style: TextStyle(fontSize: 10, color: _teksKedua),
         ),
       ],
     );
   }
 
-  // ---------- Kartu meja (tampilan daftar) ----------
+  /// Keterangan status koneksi API (supaya jelas data asli atau contoh).
+  Widget _buildInfoApi() {
+    String teks;
+    Color warna;
+    IconData ikon;
 
-  /// Kotak gambar meja. Ganti dengan Image.asset(...) kalau sudah ada foto.
-  Widget _buildGambarMeja(_ArenaTableItem meja, {double ukuran = 82}) {
-    return Container(
-      width: ukuran,
-      height: ukuran,
-      decoration: BoxDecoration(
-        color: const Color(0xFF151C2C),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(meja.fallbackIcon, color: const Color(0xFF60A5FA), size: 26),
-          const SizedBox(height: 6),
-          _labelKecil(
-            meja.sizeTag,
-            warnaLatar: Colors.black54,
-            warnaTeks: Colors.white,
-            ukuran: 9.5,
+    if (_sedangMuat) {
+      teks = 'Memuat data meja dari API...';
+      warna = _teksKedua;
+      ikon = Icons.sync;
+    } else if (_pesanError != null) {
+      teks = 'Gagal memuat dari API: $_pesanError. Menampilkan data contoh. Tarik layar ke bawah untuk mencoba lagi.';
+      warna = const Color(0xFFDC2626);
+      ikon = Icons.error_outline;
+    } else if (_apiTersambung && _pakaiDataContoh) {
+      teks = 'API tersambung, tapi resource $_endpointMeja masih kosong. Menampilkan data contoh.';
+      warna = const Color(0xFFB45309);
+      ikon = Icons.info_outline;
+    } else if (_apiTersambung) {
+      teks = 'Terhubung ke API • ${_dataApi.length} meja dimuat';
+      warna = const Color(0xFF16A34A);
+      ikon = Icons.check_circle_outline;
+    } else {
+      return const SizedBox.shrink();
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(ikon, size: 14, color: warna),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            teks,
+            style: TextStyle(fontSize: 10.5, color: warna),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  /// Tombol aksi di kartu meja. Teks dan fungsinya tergantung status meja.
-  Widget _buildTombolMeja(_ArenaTableItem meja, bool dipilih) {
-    if (dipilih) {
-      return ElevatedButton.icon(
-        onPressed: () => setState(() => _currentIndex = 1),
-        icon: const Icon(Icons.check_circle_outline, size: 16),
-        label: const Text(
-          'Meja Terpilih',
-          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+  Widget _buildIsiDaftar() {
+    final daftar = _mejaTampil;
+
+    if (_sedangMuat && _dataApi.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(child: CircularProgressIndicator(color: _biru)),
+      );
+    }
+
+    if (daftar.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: _garis),
         ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: _brandBlue,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: const Text(
+          'Meja tidak ditemukan sesuai filter atau pencarian.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: _teksKedua),
         ),
       );
     }
 
-    String teks = 'Pilih Meja Ini';
-    if (meja.status == StatusMeja.hampirSelesai) teks = meja.statusLabel;
-    if (meja.status == StatusMeja.terpakai) teks = 'Sedang Terpakai';
+    if (_tampilGrid) {
+      final lebar = (MediaQuery.of(context).size.width - 32 - 10) / 2;
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: daftar.map((m) => _buildKartuGrid(m, lebar)).toList(),
+      );
+    }
 
-    return OutlinedButton(
-      onPressed: () => _pilihMeja(meja),
-      style: OutlinedButton.styleFrom(
-        backgroundColor: _bgPage,
-        foregroundColor: _textPrimary,
-        side: const BorderSide(color: _borderLight),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    return Column(
+      children: daftar.map(_buildKartuMeja).toList(),
+    );
+  }
+
+  /// Label kecil berwarna.
+  Widget _labelKecil(String teks, Color latar, Color warnaTeks) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: latar,
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         teks,
-        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+        style: TextStyle(
+          fontSize: 8.5,
+          fontWeight: FontWeight.bold,
+          color: warnaTeks,
+        ),
       ),
     );
   }
 
-  Widget _buildTableCard(_ArenaTableItem meja) {
-    final dipilih = meja.id == _selectedTableId;
+  /// Kotak gambar meja. Ganti dengan Image.asset(...) kalau sudah ada foto.
+  Widget _buildGambarMeja(_Meja meja, {double? lebar, required double tinggi}) {
+    List<Color> warna;
+    if (meja.kategori == 'VIP Room') {
+      warna = [const Color(0xFF1B3A6B), const Color(0xFF0B1B3A)];
+    } else if (meja.kategori == 'Snooker') {
+      warna = [const Color(0xFF2E7D4F), const Color(0xFF0F3D26)];
+    } else {
+      warna = [const Color(0xFF8D5A3B), const Color(0xFF3E2415)];
+    }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      width: lebar,
+      height: tinggi,
       decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: dipilih ? _brandBlue : _borderLight,
-          width: dipilih ? 1.8 : 1,
+        borderRadius: BorderRadius.circular(12),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: warna,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          // Baris atas: badge dan status
-          Row(
-            children: [
-              _labelKecil(
-                meja.badgeText,
-                warnaLatar: dipilih ? _brandBlue : _brandBlueSoft,
-                warnaTeks: dipilih ? Colors.white : _brandBlue,
-                berat: FontWeight.w800,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: _labelKecil(
-                  meja.subBadgeText,
-                  warnaLatar: _softSurface,
-                  warnaTeks: _textSecondary,
-                  berat: FontWeight.w600,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '• ${meja.statusLabel}',
-                style: TextStyle(
-                  color: _warnaStatus(meja.status),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+          const Center(
+            child: Icon(Icons.sports_bar, color: Colors.white24, size: 34),
           ),
-          const SizedBox(height: 12),
-          // Gambar dan keterangan meja
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildGambarMeja(meja),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      meja.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: _textPrimary,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      meja.specs,
-                      style: const TextStyle(color: _textSecondary, fontSize: 11.5),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: meja.tags
-                          .map(
-                            (tag) => _labelKecil(
-                              tag,
-                              warnaLatar: _bgPage,
-                              warnaTeks: _textSecondary,
-                              berat: FontWeight.w600,
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ],
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              decoration: const BoxDecoration(
+                color: Colors.black54,
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
+              ),
+              child: Text(
+                meja.ukuran,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: _borderLight),
-          const SizedBox(height: 10),
-          // Baris bawah: tarif dan tombol
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Tarif Sesi',
-                    style: TextStyle(color: _textSecondary, fontSize: 11),
-                  ),
-                  Text(
-                    '${_formatRupiah(meja.pricePerHour)} /jam',
-                    style: const TextStyle(
-                      color: _textPrimary,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              _buildTombolMeja(meja, dipilih),
-            ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  // ---------- Kartu meja (tampilan grid, lebih ringkas) ----------
-  Widget _buildTableGridCard(_ArenaTableItem meja) {
-    final dipilih = meja.id == _selectedTableId;
+  Widget _buildLabelStatus(_Meja meja) {
+    final warna = _warnaStatus(meja.status);
+    final ikon = meja.status == _Status.hampirSelesai ? Icons.timer_outlined : Icons.circle;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(ikon, size: ikon == Icons.circle ? 7.0 : 11.0, color: warna),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            meja.labelStatus,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.bold,
+              color: warna,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTombolMeja(_Meja meja, bool dipilih, {bool penuh = false}) {
+    String label = 'Pilih Meja Ini';
+    IconData? ikon;
+    if (dipilih) {
+      label = 'Meja Terpilih';
+      ikon = Icons.check_circle_outline;
+    } else if (meja.status == _Status.hampirSelesai) {
+      label = 'Antre Sesi';
+      ikon = Icons.schedule;
+    } else if (meja.status == _Status.terpakai) {
+      label = 'Sedang Terpakai';
+    }
+
+    final tombol = SizedBox(
+      height: 36,
+      child: ElevatedButton(
+        onPressed: () => _pilihMeja(meja),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: dipilih ? _biru : Colors.white,
+          foregroundColor: dipilih ? Colors.white : _teksUtama,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: dipilih ? _biru : _garis),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (ikon != null) ...[
+              Icon(ikon, size: 14),
+              const SizedBox(width: 4),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return penuh ? SizedBox(width: double.infinity, child: tombol) : tombol;
+  }
+
+  Widget _buildKartuMeja(_Meja meja) {
+    final dipilih = meja.id == _idDipilih;
+    final adalahVip = meja.kategori == 'VIP Room';
 
     return GestureDetector(
       onTap: () => _pilihMeja(meja),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: _cardBg,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: dipilih ? _brandBlue : _borderLight,
-            width: dipilih ? 1.8 : 1,
+            color: dipilih ? _biru : _garis,
+            width: dipilih ? 1.5 : 1,
           ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(child: _buildGambarMeja(meja, ukuran: 70)),
-            const SizedBox(height: 8),
-            Text(
-              meja.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: _textPrimary,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-              ),
+            // Baris atas: badge, tag, dan status
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _labelKecil(
+                        meja.badge,
+                        adalahVip ? _biru : _lavender,
+                        adalahVip ? Colors.white : _biru,
+                      ),
+                      if (meja.tag.isNotEmpty)
+                        Text(
+                          meja.tag,
+                          style: const TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            color: _teksKedua,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(child: _buildLabelStatus(meja)),
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              '• ${meja.statusLabel}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: _warnaStatus(meja.status),
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-              ),
+            const SizedBox(height: 10),
+            // Gambar dan keterangan
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildGambarMeja(meja, lebar: 80, tinggi: 80),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        meja.nama,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: _teksUtama,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        meja.deskripsi,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10, color: _teksKedua),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: meja.fitur
+                            .map((f) => _labelKecil(f, _lavender, _teksKedua))
+                            .toList(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const Spacer(),
-            Text(
-              '${_formatRupiah(meja.pricePerHour)} /jam',
-              style: const TextStyle(
-                color: _brandBlue,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
+            const SizedBox(height: 10),
+            // Baris bawah: tarif dan tombol
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F6FB),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Tarif Sesi',
+                          style: TextStyle(fontSize: 9, color: _teksKedua),
+                        ),
+                        Text(
+                          '${_rupiah(meja.harga)} /jam',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: _biru,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildTombolMeja(meja, dipilih),
+                ],
               ),
             ),
           ],
@@ -1494,288 +1556,200 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ---------- Kartu promo member ----------
-  Widget _buildMemberPromoCard() {
-    final adaMember = widget.member != null && widget.member!.isNotEmpty;
+  /// Kartu ringkas untuk tampilan grid.
+  Widget _buildKartuGrid(_Meja meja, double lebar) {
+    final dipilih = meja.id == _idDipilih;
 
+    return GestureDetector(
+      onTap: () => _pilihMeja(meja),
+      child: Container(
+        width: lebar,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: dipilih ? _biru : _garis,
+            width: dipilih ? 1.5 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildGambarMeja(meja, lebar: double.infinity, tinggi: 90),
+            const SizedBox(height: 8),
+            Text(
+              meja.nama,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: _teksUtama,
+              ),
+            ),
+            const SizedBox(height: 4),
+            _buildLabelStatus(meja),
+            const SizedBox(height: 6),
+            Text(
+              '${_rupiah(meja.harga)} /jam',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: _biru,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _buildTombolMeja(meja, dipilih, penuh: true),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------- Banner promo ----------
+  Widget _buildBannerPromo() {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _borderLight),
+        color: _lavender,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
           Container(
-            width: 38,
-            height: 38,
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: _brandBlueSoft,
-              borderRadius: BorderRadius.circular(12),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.local_offer, color: _brandBlue, size: 20),
+            child: const Icon(Icons.local_bar_outlined, size: 20, color: _biru),
           ),
-          const SizedBox(width: 12),
-          Expanded(
+          const SizedBox(width: 10),
+          const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  adaMember
-                      ? 'Promo Khusus Member ${widget.member}'
-                      : 'Info Promo Member',
-                  style: const TextStyle(
-                    color: _textPrimary,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
+                  'Free Welcome Mocktail',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: _teksUtama,
                   ),
                 ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Free Welcome Mocktail untuk sesi booking 2 jam atau lebih.',
-                  style: TextStyle(color: _textSecondary, fontSize: 11.5),
+                SizedBox(height: 2),
+                Text(
+                  'Sesi booking 2+ jam dapat free snack lounge',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 10, color: _teksKedua),
                 ),
               ],
             ),
           ),
+          const Icon(Icons.chevron_right, size: 18, color: _teksKedua),
         ],
       ),
     );
   }
 
-  // ---------- Teks bantuan di bagian bawah ----------
-  Widget _buildBantuanCard() {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(8, 24, 8, 8),
-      child: Text(
-        'Kendala meja? Hubungi Floor Manager via WhatsApp di outlet Senayan Arena.',
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 12, color: _textSecondary),
-      ),
-    );
-  }
+  // ---------- Bar ringkasan meja terpilih ----------
+  Widget _buildBarRingkasan() {
+    final meja = _mejaTerpilih;
+    final total = meja.harga * _durasiJam;
+    final jamMulai = _jamMulai[_jamDipilih];
 
-  // ---------- Bar ringkasan meja terpilih (melayang di bawah) ----------
-  Widget _buildRingkasanPilihan() {
-    final meja = _selectedTable;
-    final totalHarga = meja.pricePerHour * _durationHours;
-    final jamMulai = _startTimes[_selectedSlotIndex];
-
-    return FloatingBookingBar(
-      tableCode: meja.code,
-      tableName: meja.name,
-      summaryText:
-          'Mulai $jamMulai WIB ($_durationHours Jam) • ${_formatRupiah(totalHarga)}',
-      onNext: () => setState(() => _currentIndex = 1),
-    );
-  }
-
-  // ---------- Tab Home (gabungan semua bagian di atas) ----------
-  Widget _buildHomeTab() {
-    final daftarMeja = _filteredTables;
-
-    // Isi daftar meja: kosong, grid, atau daftar biasa.
-    Widget isiDaftarMeja;
-    if (daftarMeja.isEmpty) {
-      isiDaftarMeja = Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: _cardBg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _borderLight),
-        ),
-        child: const Text(
-          'Meja tidak ditemukan sesuai filter/pencarian.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: _textSecondary, fontSize: 13),
-        ),
-      );
-    } else if (_isGridView) {
-      isiDaftarMeja = GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: 0.85,
-        ),
-        itemCount: daftarMeja.length,
-        itemBuilder: (context, index) => _buildTableGridCard(daftarMeja[index]),
-      );
-    } else {
-      isiDaftarMeja = Column(
-        children: daftarMeja.map(_buildTableCard).toList(),
-      );
-    }
-
-    return Stack(
-      children: [
-        RefreshIndicator(
-          color: _brandBlue,
-          backgroundColor: _cardBg,
-          onRefresh: _loadInitialData,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 96),
-            children: [
-              _buildGreetingSection(),
-              const SizedBox(height: 16),
-              _buildOutletCard(),
-              const SizedBox(height: 16),
-              _buildScheduleSection(),
-              const SizedBox(height: 14),
-              _buildFilterRow(),
-              const SizedBox(height: 14),
-              _buildArenaMapCard(),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Daftar Meja Unggulan',
-                    style: TextStyle(color: _textPrimary, fontSize: 15.5, fontWeight: FontWeight.w800),
-                  ),
-                  Text(
-                    _isLoadingTables ? 'Memuat dari API...' : 'Diurutkan: Tersedia Sekarang',
-                    style: const TextStyle(color: _textSecondary, fontSize: 11),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              isiDaftarMeja,
-              const SizedBox(height: 4),
-              _buildMemberPromoCard(),
-              _buildBantuanCard(),
-            ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, -4),
           ),
-        ),
-        Positioned(
-          left: 12,
-          right: 12,
-          bottom: 8,
-          child: _buildRingkasanPilihan(),
-        ),
-      ],
-    );
-  }
-
-  // ---------- Tab sementara (Member dan Profil) ----------
-  Widget _buildSimplePlaceholderTab({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-  }) {
-    final nama = _namaUser.isEmpty ? 'Player' : _namaUser;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 44, color: _brandBlue),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: const TextStyle(color: _textPrimary, fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '$subtitle ($nama)',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: _textSecondary, fontSize: 13),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => setState(() => _currentIndex = 0),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _brandBlue,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Kembali ke Home'),
-            ),
-          ],
-        ),
+        ],
       ),
-    );
-  }
-
-  // ============================================================
-  // BUILD UTAMA
-  // ============================================================
-  @override
-  Widget build(BuildContext context) {
-    // Isi setiap tab di menu bawah (urutannya sama dengan menu).
-    final halaman = <Widget>[
-      _buildHomeTab(),
-      BookingPage(notifier: _bookingNotifier),
-      _buildSimplePlaceholderTab(
-        title: 'Member Lounge',
-        subtitle: 'Cek status member & reward aktif',
-        icon: Icons.star_outline_rounded,
-      ),
-      HistoryPage(notifier: _bookingNotifier),
-      _buildSimplePlaceholderTab(
-        title: 'Profil Akun',
-        subtitle: 'Informasi sesi pengguna aktif',
-        icon: Icons.person_outline,
-      ),
-    ];
-
-    return Scaffold(
-      backgroundColor: _bgPage,
-      body: SafeArea(
-        // ListenableBuilder: layar ikut diperbarui saat data di notifier berubah.
-        child: ListenableBuilder(
-          listenable: _bookingNotifier,
-          builder: (context, _) {
-            return Column(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                _buildTopHeader(),
-                Expanded(
-                  child: IndexedStack(index: _currentIndex, children: halaman),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: _biru,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        meja.kode,
+                        style: const TextStyle(
+                          fontSize: 8,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        meja.nama,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: _teksUtama,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Mulai $jamMulai WIB ($_durasiJam Jam) • ${_rupiah(total)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: _teksKedua,
+                  ),
                 ),
               ],
-            );
-          },
-        ),
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: _cardBg,
-        selectedItemColor: _brandBlue,
-        unselectedItemColor: _textSecondary,
-        selectedLabelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-        unselectedLabelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-        currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.sports_bar_outlined),
-            activeIcon: Icon(Icons.sports_bar_rounded),
-            label: 'Home',
+            ),
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.table_bar_outlined),
-            activeIcon: Icon(Icons.table_bar_rounded),
-            label: 'Booking',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.star_outline_rounded),
-            activeIcon: Icon(Icons.star_rounded),
-            label: 'Member',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.receipt_long_outlined),
-            activeIcon: Icon(Icons.receipt_long_rounded),
-            label: 'Riwayat',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            activeIcon: Icon(Icons.person_rounded),
-            label: 'Profil',
+          const SizedBox(width: 10),
+          ElevatedButton(
+            onPressed: _lanjutBooking,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _biru,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Lanjut',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                SizedBox(width: 6),
+                Icon(Icons.arrow_forward, size: 16),
+              ],
+            ),
           ),
         ],
       ),
