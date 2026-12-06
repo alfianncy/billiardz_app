@@ -6,6 +6,13 @@ import 'membership_page.dart';
 import 'history_page.dart';
 import 'profile_page.dart';
 
+class _NavItem {
+  final String label;
+  final IconData ikon;
+  final IconData ikonAktif;
+  const _NavItem(this.label, this.ikon, this.ikonAktif);
+}
+
 class MainShell extends StatefulWidget {
   /// 0 = Home, 1 = Booking, 2 = Member, 3 = Riwayat, 4 = Profil
   final int initialIndex;
@@ -17,6 +24,19 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   static const Color _primary = Color(0xFF0A14E6);
+  static const Color _teksNonaktif = Color(0xFF3A3A4A);
+  static const Color _garis = Color(0xFFE9E7F5);
+
+  static const List<_NavItem> _menu = [
+    _NavItem('Home', Icons.home_outlined, Icons.home_rounded),
+    _NavItem('Booking', Icons.table_restaurant_outlined,
+        Icons.table_restaurant_rounded),
+    _NavItem('Member', Icons.stars_outlined, Icons.stars_rounded),
+    _NavItem('Riwayat', Icons.receipt_long_outlined,
+        Icons.receipt_long_rounded),
+    _NavItem('Profil', Icons.account_circle_outlined,
+        Icons.account_circle_rounded),
+  ];
 
   late int _index;
   final BookingNotifier _notifier = BookingNotifier();
@@ -61,8 +81,8 @@ class _MainShellState extends State<MainShell> {
       surfaceTintColor: Colors.white,
       elevation: 0,
       titleSpacing: 16,
-      title: Row(
-        children: const [
+      title: const Row(
+        children: [
           Icon(Icons.sports_bar_rounded, color: _primary, size: 22),
           SizedBox(width: 8),
           Text('BILLIARDZ',
@@ -94,39 +114,66 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  // ------------------------------------------------------------
+  // NAVBAR BAWAH
+  // ------------------------------------------------------------
+  Widget _navbar() {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: _garis)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            children: [
+              for (int i = 0; i < _menu.length; i++) _itemNav(i),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _itemNav(int i) {
+    final item = _menu[i];
+    final aktif = _index == i;
+    final warna = aktif ? _primary : _teksNonaktif;
+
+    return Expanded(
+      child: InkWell(
+        onTap: () => _pindah(i),
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(aktif ? item.ikonAktif : item.ikon, color: warna, size: 26),
+            const SizedBox(height: 4),
+            Text(
+              item.label,
+              maxLines: 1,
+              style: TextStyle(
+                color: warna,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: _header(),
       body: _halaman(),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFE7EAFA),
-        onDestinationSelected: _pindah,
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home, color: _primary),
-              label: 'Home'),
-          NavigationDestination(
-              icon: Icon(Icons.table_restaurant_outlined),
-              selectedIcon: Icon(Icons.table_restaurant, color: _primary),
-              label: 'Booking'),
-          NavigationDestination(
-              icon: Icon(Icons.workspace_premium_outlined),
-              selectedIcon: Icon(Icons.workspace_premium, color: _primary),
-              label: 'Member'),
-          NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long, color: _primary),
-              label: 'Riwayat'),
-          NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person, color: _primary),
-              label: 'Profil'),
-        ],
-      ),
+      bottomNavigationBar: _navbar(),
     );
   }
 }
