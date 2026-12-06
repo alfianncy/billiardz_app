@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../application/services/payment_summary_service.dart';
+import 'meja_foto.dart';
 
 class PaymentSuccessPage extends StatefulWidget {
   final int reservasiId;
@@ -64,8 +65,18 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
   }
 
   static const _bulan = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
 
   static DateTime? _parseDate(String s) {
@@ -154,7 +165,10 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
             const Text(
               'Gagal memuat data pembayaran',
               style: TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.w800, color: _textDark),
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: _textDark,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
@@ -187,7 +201,8 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
     final metode = (s.metodeBayar == null || s.metodeBayar == 'null')
         ? '-'
         : s.metodeBayar!;
-    final lunas = (s.statusBayar ?? '').toLowerCase() == 'lunas' ||
+    final lunas =
+        (s.statusBayar ?? '').toLowerCase() == 'lunas' ||
         s.statusReservasi.toLowerCase() == 'paid';
 
     return SingleChildScrollView(
@@ -223,16 +238,24 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
             child: Text(
               'Payment Success',
               style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w800, color: _textDark),
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: _textDark,
+              ),
             ),
           ),
           Container(
             width: 40,
             height: 40,
-            decoration:
-                const BoxDecoration(color: _primary, shape: BoxShape.circle),
-            child: const Icon(Icons.person_rounded,
-                color: Colors.white, size: 22),
+            decoration: const BoxDecoration(
+              color: _primary,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.person_rounded,
+              color: Colors.white,
+              size: 22,
+            ),
           ),
           const SizedBox(width: 4),
         ],
@@ -269,8 +292,11 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                     color: Colors.white.withOpacity(0.2),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.check_rounded,
-                      color: Colors.white, size: 28),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Colors.white,
+                    size: 28,
+                  ),
                 ),
               ),
             ),
@@ -286,17 +312,19 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                          color: Colors.black.withOpacity(0.12),
-                          blurRadius: 6),
+                        color: Colors.black.withOpacity(0.12),
+                        blurRadius: 6,
+                      ),
                     ],
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     '${widget.badgeCount}',
                     style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: _primary),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: _primary,
+                    ),
                   ),
                 ),
               ),
@@ -316,15 +344,18 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                 width: 8,
                 height: 8,
                 decoration: const BoxDecoration(
-                    color: _primary, shape: BoxShape.circle),
+                  color: _primary,
+                  shape: BoxShape.circle,
+                ),
               ),
               const SizedBox(width: 6),
               Text(
                 '${lunas ? 'Lunas' : 'Menunggu'} • $metode',
                 style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: _primary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: _primary,
+                ),
               ),
             ],
           ),
@@ -405,8 +436,11 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                     color: _tonalStrong,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.receipt_long_rounded,
-                      color: _primary, size: 22),
+                  child: const Icon(
+                    Icons.receipt_long_rounded,
+                    color: _primary,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -416,21 +450,24 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                       const Text(
                         'Bukti Transaksi Resmi',
                         style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: _textDark),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: _textDark,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         tanggal,
-                        style:
-                            const TextStyle(fontSize: 12, color: _textMuted),
+                        style: const TextStyle(fontSize: 12, color: _textMuted),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.verified_outlined,
-                    color: _textMuted, size: 24),
+                const Icon(
+                  Icons.verified_outlined,
+                  color: _textMuted,
+                  size: 24,
+                ),
               ],
             ),
           ),
@@ -454,7 +491,9 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                     width: 20,
                     height: 20,
                     decoration: const BoxDecoration(
-                        color: _bg, shape: BoxShape.circle),
+                      color: _bg,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
                 Positioned(
@@ -463,7 +502,9 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                     width: 20,
                     height: 20,
                     decoration: const BoxDecoration(
-                        color: _bg, shape: BoxShape.circle),
+                      color: _bg,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
               ],
@@ -487,9 +528,10 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                           Text(
                             struk,
                             style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: _textDark),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: _textDark,
+                            ),
                           ),
                         ],
                       ),
@@ -507,7 +549,9 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: _tonalStrong,
                           borderRadius: BorderRadius.circular(10),
@@ -515,15 +559,15 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.copy_rounded,
-                                size: 15, color: _primary),
+                            Icon(Icons.copy_rounded, size: 15, color: _primary),
                             SizedBox(width: 6),
                             Text(
                               'Salin',
                               style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: _primary),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: _primary,
+                              ),
                             ),
                           ],
                         ),
@@ -542,9 +586,10 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                     Text(
                       'REF: ${_kodeReferensi(s)}',
                       style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: _textMuted),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -571,14 +616,17 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                 child: Text(
                   'Rincian Meja',
                   style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: _textDark),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: _textDark,
+                  ),
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: _tonalStrong,
                   borderRadius: BorderRadius.circular(8),
@@ -596,6 +644,8 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
             ],
           ),
           const SizedBox(height: 14),
+          fotoMejaKartu(s.tipeMeja, width: double.infinity, height: 140),
+          const SizedBox(height: 10),
           _detailTile(
             icon: Icons.table_restaurant_outlined,
             label: 'MEJA & TIPE',
@@ -638,8 +688,11 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
               children: [
                 const Padding(
                   padding: EdgeInsets.only(bottom: 4),
-                  child: Icon(Icons.account_balance_wallet_outlined,
-                      color: _textMuted, size: 22),
+                  child: Icon(
+                    Icons.account_balance_wallet_outlined,
+                    color: _textMuted,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -649,18 +702,20 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                       const Text(
                         'METODE PEMBAYARAN',
                         style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                            color: _label),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: _label,
+                        ),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         metode,
                         style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: _textDark),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: _textDark,
+                        ),
                       ),
                     ],
                   ),
@@ -672,17 +727,19 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                       const Text(
                         'Sisa Saldo Dompet',
                         style: TextStyle(
-                            fontSize: 11,
-                            fontStyle: FontStyle.italic,
-                            color: _label),
+                          fontSize: 11,
+                          fontStyle: FontStyle.italic,
+                          color: _label,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         _rupiah(widget.sisaSaldo!),
                         style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w900,
-                            color: _primary),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: _primary,
+                        ),
                       ),
                     ],
                   ),
@@ -728,26 +785,29 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
                 Text(
                   label,
                   style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                      color: _label),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: _label,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   title,
                   style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: titleColor),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: titleColor,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight:
-                        subtitleBold ? FontWeight.w700 : FontWeight.w400,
+                    fontWeight: subtitleBold
+                        ? FontWeight.w700
+                        : FontWeight.w400,
                     color: subtitleColor,
                   ),
                 ),
@@ -769,8 +829,9 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
           backgroundColor: _tonalStrong,
           foregroundColor: _textDark,
           elevation: 0,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
         ),
         icon: const Icon(Icons.home_outlined, size: 22),
         label: const Text(
@@ -792,7 +853,10 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
         Text(
           'Hubungi CS Arena',
           style: TextStyle(
-              fontSize: 12, fontWeight: FontWeight.w800, color: _primary),
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: _primary,
+          ),
         ),
         SizedBox(width: 3),
         Icon(Icons.north_east_rounded, size: 13, color: _primary),

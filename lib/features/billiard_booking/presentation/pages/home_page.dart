@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'meja_images.dart';
+import 'meja_foto.dart';
 
 // ============================================================
 // HOME PAGE - Daftar & Pilih Meja (terhubung ke API dosen)
@@ -114,8 +116,18 @@ class _HomePageState extends State<HomePage> {
   late final List<DateTime> _hari;
 
   static const List<String> _namaBulan = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
 
   static const List<String> _daftarKategori = [
@@ -341,7 +353,11 @@ class _HomePageState extends State<HomePage> {
     return null;
   }
 
-  String _teks(Map<String, dynamic> data, List<String> daftarKunci, String bawaan) {
+  String _teks(
+    Map<String, dynamic> data,
+    List<String> daftarKunci,
+    String bawaan,
+  ) {
     final nilai = _ambil(data, daftarKunci);
     return nilai == null ? bawaan : nilai.toString().trim();
   }
@@ -378,16 +394,21 @@ class _HomePageState extends State<HomePage> {
   _Meja _ubahJadiMeja(Map<String, dynamic> data, int urutan) {
     final id = _angka(data, ['id', 'meja_id', 'id_meja'], urutan);
 
-    final namaMentah = _teks(
-      data,
-      ['nama_meja', 'nama', 'name', 'nomor_meja', 'no_meja'],
-      'Meja ${_dua(urutan)}',
-    );
-    final kategoriMentah = _teks(
-      data,
-      ['tipe_meja', 'kategori', 'tipe', 'jenis', 'type', 'category'],
-      'Regular',
-    ).toLowerCase();
+    final namaMentah = _teks(data, [
+      'nama_meja',
+      'nama',
+      'name',
+      'nomor_meja',
+      'no_meja',
+    ], 'Meja ${_dua(urutan)}');
+    final kategoriMentah = _teks(data, [
+      'tipe_meja',
+      'kategori',
+      'tipe',
+      'jenis',
+      'type',
+      'category',
+    ], 'Regular').toLowerCase();
     final statusMentah = _teks(data, ['status', 'kondisi'], 'tersedia');
 
     final adalahVip = kategoriMentah.contains('vip');
@@ -452,14 +473,20 @@ class _HomePageState extends State<HomePage> {
       tag: tag,
       status: status,
       labelStatus: labelStatus,
-      deskripsi: _teks(data, ['deskripsi', 'keterangan', 'description'], deskripsiBawaan),
+      deskripsi: _teks(data, [
+        'deskripsi',
+        'keterangan',
+        'description',
+      ], deskripsiBawaan),
       fitur: fitur,
       ukuran: ukuran,
-      harga: _angka(
-        data,
-        ['harga_per_jam', 'tarif_per_jam', 'tarif', 'harga', 'price'],
-        hargaBawaan,
-      ),
+      harga: _angka(data, [
+        'harga_per_jam',
+        'tarif_per_jam',
+        'tarif',
+        'harga',
+        'price',
+      ], hargaBawaan),
     );
   }
 
@@ -487,7 +514,8 @@ class _HomePageState extends State<HomePage> {
     return _semuaMeja.where((meja) {
       final cocokKategori =
           _kategoriDipilih == 'Semua' || meja.kategori == _kategoriDipilih;
-      final cocokCari = kunci.isEmpty ||
+      final cocokCari =
+          kunci.isEmpty ||
           meja.nama.toLowerCase().contains(kunci) ||
           meja.kode.toLowerCase().contains(kunci) ||
           meja.kategori.toLowerCase().contains(kunci);
@@ -635,7 +663,10 @@ class _HomePageState extends State<HomePage> {
               GestureDetector(
                 onTap: _muatMeja,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
@@ -650,7 +681,11 @@ class _HomePageState extends State<HomePage> {
                           color: _teksUtama,
                         ),
                       ),
-                      Icon(Icons.keyboard_arrow_down, size: 14, color: _teksUtama),
+                      Icon(
+                        Icons.keyboard_arrow_down,
+                        size: 14,
+                        color: _teksUtama,
+                      ),
                     ],
                   ),
                 ),
@@ -727,7 +762,10 @@ class _HomePageState extends State<HomePage> {
             runSpacing: 4,
             children: [
               _legendaBulat(_biru, '$tersedia Tersedia'),
-              _legendaBulat(_biru.withValues(alpha: 0.35), '$hampir Hampir Selesai'),
+              _legendaBulat(
+                _biru.withValues(alpha: 0.35),
+                '$hampir Hampir Selesai',
+              ),
               _legendaBulat(Colors.grey.shade400, '$terpakai Terpakai'),
             ],
           ),
@@ -805,7 +843,8 @@ class _HomePageState extends State<HomePage> {
             itemBuilder: (context, index) {
               final dipilih = _hariDipilih == index;
               final tanggal = _hari[index];
-              final teksTanggal = '${tanggal.day} ${_namaBulan[tanggal.month - 1]}';
+              final teksTanggal =
+                  '${tanggal.day} ${_namaBulan[tanggal.month - 1]}';
               // Hari ini: jumlah meja tersedia. Hari lain: semua meja.
               final jumlah = index == 0 ? tersedia : semua.length;
 
@@ -839,7 +878,10 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: dipilih
                               ? Colors.white.withValues(alpha: 0.2)
@@ -1204,11 +1246,13 @@ class _HomePageState extends State<HomePage> {
       warna = _teksKedua;
       ikon = Icons.sync;
     } else if (_pesanError != null) {
-      teks = 'Gagal memuat dari API: $_pesanError. Menampilkan data contoh. Tarik layar ke bawah untuk mencoba lagi.';
+      teks =
+          'Gagal memuat dari API: $_pesanError. Menampilkan data contoh. Tarik layar ke bawah untuk mencoba lagi.';
       warna = const Color(0xFFDC2626);
       ikon = Icons.error_outline;
     } else if (_apiTersambung && _pakaiDataContoh) {
-      teks = 'API tersambung, tapi resource $_endpointMeja masih kosong. Menampilkan data contoh.';
+      teks =
+          'API tersambung, tapi resource $_endpointMeja masih kosong. Menampilkan data contoh.';
       warna = const Color(0xFFB45309);
       ikon = Icons.info_outline;
     } else if (_apiTersambung) {
@@ -1225,10 +1269,7 @@ class _HomePageState extends State<HomePage> {
         Icon(ikon, size: 14, color: warna),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(
-            teks,
-            style: TextStyle(fontSize: 10.5, color: warna),
-          ),
+          child: Text(teks, style: TextStyle(fontSize: 10.5, color: warna)),
         ),
       ],
     );
@@ -1269,9 +1310,7 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    return Column(
-      children: daftar.map(_buildKartuMeja).toList(),
-    );
+    return Column(children: daftar.map(_buildKartuMeja).toList());
   }
 
   /// Label kecil berwarna.
@@ -1293,62 +1332,62 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Kotak gambar meja. Ganti dengan Image.asset(...) kalau sudah ada foto.
-  Widget _buildGambarMeja(_Meja meja, {double? lebar, required double tinggi}) {
-    List<Color> warna;
-    if (meja.kategori == 'VIP Room') {
-      warna = [const Color(0xFF1B3A6B), const Color(0xFF0B1B3A)];
-    } else if (meja.kategori == 'Snooker') {
-      warna = [const Color(0xFF2E7D4F), const Color(0xFF0F3D26)];
-    } else {
-      warna = [const Color(0xFF8D5A3B), const Color(0xFF3E2415)];
-    }
+  /// Pilih foto berdasarkan kategori meja.
+  String _pathFoto(_Meja meja) {
+    if (meja.kategori == 'VIP Room') return 'assets/images/meja_vip.png';
+    if (meja.kategori == 'Snooker') return 'assets/images/meja_snooker.png';
 
-    return Container(
-      width: lebar,
-      height: tinggi,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: warna,
-        ),
-      ),
-      child: Stack(
-        children: [
-          const Center(
-            child: Icon(Icons.sports_bar, color: Colors.white24, size: 34),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              decoration: const BoxDecoration(
+    const fotoRegular = [
+      'assets/images/meja_reguler.png',
+      'assets/images/meja_brick.jpg',
+      'assets/images/meja_maroon.jpg',
+      'assets/images/meja_lounge.png',
+      'assets/images/meja_dark_lounge.jpg',
+      'assets/images/meja_bar_pinball.jpg',
+    ];
+    return fotoRegular[meja.id.abs() % fotoRegular.length];
+  }
+
+  /// Kotak gambar meja dengan foto asli.
+  Widget _buildGambarMeja(_Meja meja, {double? lebar, required double tinggi}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: lebar,
+        height: tinggi,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            fotoMejaKartu(meja.kategori, id: meja.id),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 3),
                 color: Colors.black54,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
-              ),
-              child: Text(
-                meja.ukuran,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                child: Text(
+                  meja.ukuran,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildLabelStatus(_Meja meja) {
     final warna = _warnaStatus(meja.status);
-    final ikon = meja.status == _Status.hampirSelesai ? Icons.timer_outlined : Icons.circle;
+    final ikon = meja.status == _Status.hampirSelesai
+        ? Icons.timer_outlined
+        : Icons.circle;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -1410,7 +1449,10 @@ class _HomePageState extends State<HomePage> {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -1684,7 +1726,10 @@ class _HomePageState extends State<HomePage> {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: _biru,
                         borderRadius: BorderRadius.circular(4),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../application/services/auth_session.dart';
 import '../../application/services/membership_service.dart';
 import 'extension_sukses_page.dart';
+import 'meja_foto.dart'; 
 
 // ============================================================
 // PERPANJANGAN WAKTU BERMAIN
@@ -822,16 +823,23 @@ class _ExtensionPageState extends State<ExtensionPage> {
                   ],
                 ),
               ),
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: _biruMuda,
-                  borderRadius: BorderRadius.circular(14),
+                     Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  // ... tidak diubah ...
                 ),
-                child: const Icon(Icons.sports_bar_rounded,
-                    color: _biru, size: 26),
               ),
+              fotoMejaKartu(
+                '$tipe $namaMeja',
+                id: int.tryParse('${r['meja_id']}') ?? 0,
+                width: 72,
+                height: 72,
+                radius: 14,
+              ),
+            ],
+          ),
             ],
           ),
           const SizedBox(height: 14),

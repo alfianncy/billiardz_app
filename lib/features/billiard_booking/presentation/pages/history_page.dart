@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../application/services/auth_session.dart';
 import 'booking_page.dart';
+import 'meja_foto.dart';
 import 'payment_success_page.dart';
 
 // ============================================================
@@ -90,8 +91,18 @@ class _HistoryPageState extends State<HistoryPage> {
   static const Color _kuningMuda = Color(0xFFFEF3C7);
 
   static const _bulan = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
 
   List<_Riwayat> _semua = [];
@@ -123,8 +134,10 @@ class _HistoryPageState extends State<HistoryPage> {
         .toList();
   }
 
-  Future<List<Map<String, dynamic>>> _ambil(String endpoint,
-      {bool wajib = false}) async {
+  Future<List<Map<String, dynamic>>> _ambil(
+    String endpoint, {
+    bool wajib = false,
+  }) async {
     try {
       final r = await _dio.get(endpoint);
       return _daftar(r.data);
@@ -200,7 +213,9 @@ class _HistoryPageState extends State<HistoryPage> {
       return 'Tidak bisa tersambung ke server. Cek internet kamu.';
     }
     final kode = e.response?.statusCode;
-    return kode == null ? (e.message ?? 'Terjadi kesalahan') : 'Server menjawab kode $kode';
+    return kode == null
+        ? (e.message ?? 'Terjadi kesalahan')
+        : 'Server menjawab kode $kode';
   }
 
   String _dua(int n) => n.toString().padLeft(2, '0');
@@ -229,7 +244,8 @@ class _HistoryPageState extends State<HistoryPage> {
 
     final status = '${r['status'] ?? ''}'.toLowerCase();
     final batal = status.contains('batal') || status.contains('cancel');
-    final tandaiSelesai = status.contains('selesai') ||
+    final tandaiSelesai =
+        status.contains('selesai') ||
         status.contains('done') ||
         status.contains('complete');
 
@@ -255,7 +271,8 @@ class _HistoryPageState extends State<HistoryPage> {
       if (t.isNotEmpty) tipe = t;
     }
 
-    final lunas = idLunas.contains('$id') ||
+    final lunas =
+        idLunas.contains('$id') ||
         status.contains('paid') ||
         status.contains('lunas') ||
         tandaiSelesai;
@@ -313,9 +330,7 @@ class _HistoryPageState extends State<HistoryPage> {
 
   void _bukaReceipt(_Riwayat r) {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PaymentSuccessPage(reservasiId: r.id),
-      ),
+      MaterialPageRoute(builder: (_) => PaymentSuccessPage(reservasiId: r.id)),
     );
   }
 
@@ -340,14 +355,17 @@ class _HistoryPageState extends State<HistoryPage> {
       builder: (ctx) => AlertDialog(
         title: const Text('Batalkan Booking?'),
         content: Text(
-            '${r.namaMeja} • ${r.jamMulai} - ${r.jamSelesai} WIB akan dibatalkan.'),
+          '${r.namaMeja} • ${r.jamMulai} - ${r.jamSelesai} WIB akan dibatalkan.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Tidak')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Tidak'),
+          ),
           TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Ya, Batalkan')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya, Batalkan'),
+          ),
         ],
       ),
     );
@@ -355,16 +373,19 @@ class _HistoryPageState extends State<HistoryPage> {
 
     setState(() => _sedangProses = r.id);
     try {
-      await _dio.put('/reservasi/${r.id}', data: {
-        'user_id': AuthSession.userId,
-        'meja_id': r.mejaId,
-        'tanggal_main':
-            '${r.mulai.year}-${_dua(r.mulai.month)}-${_dua(r.mulai.day)}',
-        'jam_mulai': r.jamMulai,
-        'durasi_jam': r.durasi,
-        'total_harga': r.total,
-        'status': 'batal',
-      });
+      await _dio.put(
+        '/reservasi/${r.id}',
+        data: {
+          'user_id': AuthSession.userId,
+          'meja_id': r.mejaId,
+          'tanggal_main':
+              '${r.mulai.year}-${_dua(r.mulai.month)}-${_dua(r.mulai.day)}',
+          'jam_mulai': r.jamMulai,
+          'durasi_jam': r.durasi,
+          'total_harga': r.total,
+          'status': 'batal',
+        },
+      );
       _toast('Booking dibatalkan');
       await _muat();
     } on DioException catch (e) {
@@ -421,12 +442,15 @@ class _HistoryPageState extends State<HistoryPage> {
           const Icon(Icons.sports_bar_rounded, color: _biru, size: 22),
           const SizedBox(width: 8),
           const Expanded(
-            child: Text('BILLIARDZ',
-                style: TextStyle(
-                    color: _biru,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5)),
+            child: Text(
+              'BILLIARDZ',
+              style: TextStyle(
+                color: _biru,
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.5,
+              ),
+            ),
           ),
           const Icon(Icons.notifications_none_rounded, color: _teksUtama),
           const SizedBox(width: 12),
@@ -458,8 +482,7 @@ class _HistoryPageState extends State<HistoryPage> {
             decoration: InputDecoration(
               hintText: 'Cari nama atau tipe meja',
               hintStyle: const TextStyle(color: _teksKedua, fontSize: 13),
-              prefixIcon:
-                  const Icon(Icons.search, color: _teksKedua, size: 20),
+              prefixIcon: const Icon(Icons.search, color: _teksKedua, size: 20),
               filled: true,
               fillColor: Colors.white,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -501,9 +524,11 @@ class _HistoryPageState extends State<HistoryPage> {
             Icon(Icons.support_agent_rounded, size: 16, color: _biru),
             SizedBox(width: 6),
             Flexible(
-              child: Text('Kendala Meja? Hubungi Floor Manager via WhatsApp',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: _biru, fontSize: 12)),
+              child: Text(
+                'Kendala Meja? Hubungi Floor Manager via WhatsApp',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _biru, fontSize: 12),
+              ),
             ),
           ],
         ),
@@ -518,18 +543,24 @@ class _HistoryPageState extends State<HistoryPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('ARSIP TRANSAKSI',
-                  style: TextStyle(
-                      color: _biru,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8)),
+              Text(
+                'ARSIP TRANSAKSI',
+                style: TextStyle(
+                  color: _biru,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
+              ),
               SizedBox(height: 2),
-              Text('Riwayat & E-Receipt',
-                  style: TextStyle(
-                      color: _teksUtama,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900)),
+              Text(
+                'Riwayat & E-Receipt',
+                style: TextStyle(
+                  color: _teksUtama,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
             ],
           ),
         ),
@@ -554,8 +585,10 @@ class _HistoryPageState extends State<HistoryPage> {
       child: Container(
         width: 44,
         height: 44,
-        decoration:
-            const BoxDecoration(color: _biruMuda, shape: BoxShape.circle),
+        decoration: const BoxDecoration(
+          color: _biruMuda,
+          shape: BoxShape.circle,
+        ),
         child: Icon(ikon, color: _teksUtama, size: 22),
       ),
     );
@@ -611,28 +644,40 @@ class _HistoryPageState extends State<HistoryPage> {
             color: aktif ? _biru : _biruMuda,
             borderRadius: BorderRadius.circular(999),
           ),
-          child: Text(teks,
-              style: TextStyle(
-                  color: aktif ? Colors.white : _teksKedua,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800)),
+          child: Text(
+            teks,
+            style: TextStyle(
+              color: aktif ? Colors.white : _teksKedua,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
         ),
       );
     }
 
     return Row(
       children: [
-        chip('Semua ($semua)', !_hanyaBulanIni,
-            () => setState(() => _hanyaBulanIni = false)),
+        chip(
+          'Semua ($semua)',
+          !_hanyaBulanIni,
+          () => setState(() => _hanyaBulanIni = false),
+        ),
         const SizedBox(width: 8),
-        chip('Bulan Ini ($bulanIni)', _hanyaBulanIni,
-            () => setState(() => _hanyaBulanIni = true)),
+        chip(
+          'Bulan Ini ($bulanIni)',
+          _hanyaBulanIni,
+          () => setState(() => _hanyaBulanIni = true),
+        ),
         const Spacer(),
-        const Text('Diurutkan: Terbaru',
-            style: TextStyle(
-                color: _teksKedua,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700)),
+        const Text(
+          'Diurutkan: Terbaru',
+          style: TextStyle(
+            color: _teksKedua,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ],
     );
   }
@@ -645,20 +690,27 @@ class _HistoryPageState extends State<HistoryPage> {
         children: [
           const Icon(Icons.cloud_off_rounded, color: _teksKedua, size: 40),
           const SizedBox(height: 8),
-          const Text('Gagal memuat riwayat',
-              style: TextStyle(
-                  color: _teksUtama,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800)),
+          const Text(
+            'Gagal memuat riwayat',
+            style: TextStyle(
+              color: _teksUtama,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(_error ?? '',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: _teksKedua, fontSize: 12)),
+          Text(
+            _error ?? '',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: _teksKedua, fontSize: 12),
+          ),
           const SizedBox(height: 12),
           ElevatedButton(
             onPressed: _muat,
             style: ElevatedButton.styleFrom(
-                backgroundColor: _biru, foregroundColor: Colors.white),
+              backgroundColor: _biru,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Coba lagi'),
           ),
         ],
@@ -674,14 +726,19 @@ class _HistoryPageState extends State<HistoryPage> {
         children: [
           const Icon(Icons.receipt_long_outlined, color: _teksKedua, size: 44),
           const SizedBox(height: 10),
-          Text('Belum ada transaksi ${_tab.toLowerCase()}',
-              style: const TextStyle(
-                  color: _teksUtama,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800)),
+          Text(
+            'Belum ada transaksi ${_tab.toLowerCase()}',
+            style: const TextStyle(
+              color: _teksUtama,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 4),
-          const Text('Tarik layar ke bawah untuk memuat ulang.',
-              style: TextStyle(color: _teksKedua, fontSize: 12)),
+          const Text(
+            'Tarik layar ke bawah untuk memuat ulang.',
+            style: TextStyle(color: _teksKedua, fontSize: 12),
+          ),
         ],
       ),
     );
@@ -727,21 +784,27 @@ class _HistoryPageState extends State<HistoryPage> {
         children: [
           Row(
             children: [
-              const Icon(Icons.calendar_today_outlined,
-                  size: 15, color: _teksKedua),
+              const Icon(
+                Icons.calendar_today_outlined,
+                size: 15,
+                color: _teksKedua,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '${_tanggal(r.mulai)} • ${r.jamMulai} - ${r.jamSelesai} WIB',
                   style: const TextStyle(
-                      color: _teksKedua,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700),
+                    color: _teksKedua,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: latarStatus,
                   borderRadius: BorderRadius.circular(999),
@@ -751,11 +814,14 @@ class _HistoryPageState extends State<HistoryPage> {
                   children: [
                     Icon(Icons.circle, size: 6, color: warnaStatus),
                     const SizedBox(width: 5),
-                    Text(teksStatus,
-                        style: TextStyle(
-                            color: warnaStatus,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800)),
+                    Text(
+                      teksStatus,
+                      style: TextStyle(
+                        color: warnaStatus,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -765,37 +831,49 @@ class _HistoryPageState extends State<HistoryPage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              fotoMejaKartu(
+                '${r.tipeMeja} ${r.namaMeja}',
+                id: r.mejaId,
+                width: 56,
+                height: 56,
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   '${r.namaMeja} • ${r.tipeMeja}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      color: _teksUtama,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900),
+                    color: _teksUtama,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(_rupiah(r.total),
-                      style: const TextStyle(
-                          color: _teksUtama,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900)),
+                  Text(
+                    _rupiah(r.total),
+                    style: const TextStyle(
+                      color: _teksUtama,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     r.kategori == 'Dibatalkan'
                         ? 'BATAL'
                         : (r.lunas ? 'LUNAS' : 'BELUM BAYAR'),
                     style: TextStyle(
-                        color: r.kategori == 'Dibatalkan'
-                            ? _merah
-                            : (r.lunas ? _biru : _kuning),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800),
+                      color: r.kategori == 'Dibatalkan'
+                          ? _merah
+                          : (r.lunas ? _biru : _kuning),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ],
               ),
@@ -804,14 +882,12 @@ class _HistoryPageState extends State<HistoryPage> {
           const SizedBox(height: 6),
           Row(
             children: [
-              const Icon(Icons.location_on_outlined,
-                  size: 16, color: _biru),
+              const Icon(Icons.location_on_outlined, size: 16, color: _biru),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   'Billiardz Senayan • ${r.tipeMeja} • ${r.durasi} Jam',
-                  style:
-                      const TextStyle(color: _teksKedua, fontSize: 13),
+                  style: const TextStyle(color: _teksKedua, fontSize: 13),
                 ),
               ),
             ],
@@ -841,28 +917,44 @@ class _HistoryPageState extends State<HistoryPage> {
       );
     }
     if (r.kategori == 'Dibatalkan') {
-      return _tombol('Lihat Invoice', Icons.description_outlined,
-          () => _bukaReceipt(r),
-          biru: false);
-    }
-    return _tombol('Unduh E-Receipt', Icons.receipt_long_outlined,
+      return _tombol(
+        'Lihat Invoice',
+        Icons.description_outlined,
         () => _bukaReceipt(r),
-        biru: false);
+        biru: false,
+      );
+    }
+    return _tombol(
+      'Unduh E-Receipt',
+      Icons.receipt_long_outlined,
+      () => _bukaReceipt(r),
+      biru: false,
+    );
   }
 
   Widget _tombolKanan(_Riwayat r) {
     if (r.kategori == 'Aktif') {
-      return _tombol('Lihat Invoice', Icons.description_outlined,
-          () => _bukaReceipt(r),
-          biru: true);
+      return _tombol(
+        'Lihat Invoice',
+        Icons.description_outlined,
+        () => _bukaReceipt(r),
+        biru: true,
+      );
     }
-    return _tombol('Booking Lagi', Icons.replay_rounded,
-        () => _bookingLagi(r),
-        biru: true);
+    return _tombol(
+      'Booking Lagi',
+      Icons.replay_rounded,
+      () => _bookingLagi(r),
+      biru: true,
+    );
   }
 
-  Widget _tombol(String teks, IconData ikon, VoidCallback? onTap,
-      {required bool biru}) {
+  Widget _tombol(
+    String teks,
+    IconData ikon,
+    VoidCallback? onTap, {
+    required bool biru,
+  }) {
     return SizedBox(
       height: 46,
       child: ElevatedButton.icon(
@@ -874,16 +966,18 @@ class _HistoryPageState extends State<HistoryPage> {
           disabledForegroundColor: _teksKedua,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
         icon: Icon(ikon, size: 18),
         label: Flexible(
-          child: Text(teks,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+          child: Text(
+            teks,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+          ),
         ),
       ),
     );
