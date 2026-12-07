@@ -1,4 +1,4 @@
-# 🎱 Billiardz
+<img width="557" height="627" alt="image" src="https://github.com/user-attachments/assets/d404ee78-bb58-484b-a9f3-2085a6f2aece" /># 🎱 Billiardz
 
 Billiardz merupakan aplikasi pemesanan meja billiard berbasis mobile yang dikembangkan menggunakan framework **Flutter**. Aplikasi ini dirancang untuk memudahkan pengguna dalam melihat informasi meja billiard, memilih meja yang tersedia, melakukan pemesanan, serta mengakses informasi pembayaran melalui smartphone.
 
@@ -27,15 +27,19 @@ Berikut merupakan beberapa tampilan antarmuka aplikasi Billiardz.
 
 | Halaman Utama | Daftar Meja |
 |:---:|:---:|
-| ![Home](screenshots/home.png) | ![Daftar Meja](screenshots/daftar_meja.png) |
+| <img width="565" height="629" alt="image" src="https://github.com/user-attachments/assets/340e338c-ab10-469d-a9c9-3fb3b577274b" />
+  | ![Daftar Meja]() |
 
 | Detail Meja | Pembayaran |
 |:---:|:---:|
-| ![Detail Meja](screenshots/detail_meja.png) | ![Pembayaran](screenshots/pembayaran.png) |
+| ![Detail Meja](<img width="557" height="627" alt="image" src="https://github.com/user-attachments/assets/bd129818-f577-4c87-a731-655fe374edcb" />
+) | ![Pembayaran]<img width="565" height="633" alt="image" src="https://github.com/user-attachments/assets/c369f8e4-55f6-4ce0-bf6c-d5ec4a9095bb" />
+ |
 
 | Notifikasi |
 |:---:|
-| ![Notifikasi](screenshots/notifikasi.png) |
+| ![Notifikasi] <img width="564" height="621" alt="image" src="https://github.com/user-attachments/assets/0889c6b0-3527-4e58-879b-7f1c65ac8ba7" />
+ |
 
 ---
 
@@ -73,7 +77,7 @@ Ikuti langkah-langkah berikut untuk menjalankan aplikasi Billiardz di komputer:
 Buka CMD atau terminal, kemudian jalankan perintah:
 
 ```bash
-git clone URL_REPOSITORY_GITHUB
+git clone https://github.com/username/Billiardz.git
 ```
 
 **2. Masuk ke Folder Project**
