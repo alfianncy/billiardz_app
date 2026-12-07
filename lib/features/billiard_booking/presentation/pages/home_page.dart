@@ -1,9 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-<<<<<<< HEAD
-import 'meja_images.dart';
-=======
->>>>>>> 09552cd (contoh)
 import 'meja_foto.dart';
 
 // ============================================================
