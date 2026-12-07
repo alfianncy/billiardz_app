@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../application/services/auth_session.dart';
+import 'dart:typed_data';
 
 /// Data yang belum punya kolom di API. Tersimpan selama aplikasi terbuka.
 class _ProfilLokal {
@@ -46,8 +48,18 @@ class _EditProfilePageState extends State<EditProfilePage> {
   static const Color _teksKedua = Color(0xFF6B6B80);
 
   static const _bulan = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
   static const List<String> _daftarGame = ['9-Ball', '8-Ball', 'Snooker'];
 
@@ -60,6 +72,30 @@ class _EditProfilePageState extends State<EditProfilePage> {
   DateTime? _lahir;
   late Set<String> _game;
   bool _menyimpan = false;
+
+  final ImagePicker _picker = ImagePicker();
+  XFile? _fotoProfil;
+  Uint8List? _fotoBytes;
+
+  Future<void> _pilihFoto() async {
+    try {
+      final XFile? gambar = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+
+      if (gambar == null) return;
+
+      final bytes = await gambar.readAsBytes();
+
+      setState(() {
+        _fotoProfil = gambar;
+        _fotoBytes = bytes;
+      });
+    } catch (e) {
+      _toast('Gagal memilih foto: $e');
+    }
+  }
 
   @override
   void initState() {
@@ -196,11 +232,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
       );
 
       _toast('Profil berhasil diperbarui');
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) Navigator.of(context).pop(_fotoBytes ?? true);
       return;
     } on DioException catch (e) {
       _toast(
-          'Gagal menyimpan: server menjawab kode ${e.response?.statusCode ?? '-'}');
+        'Gagal menyimpan: server menjawab kode ${e.response?.statusCode ?? '-'}',
+      );
     } catch (e) {
       _toast('Gagal menyimpan: $e');
     }
@@ -226,28 +263,26 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 children: [
                   _foto(nama),
                   const SizedBox(height: 18),
-                  _seksi(
-                    Icons.person_outline_rounded,
-                    'INFORMASI PRIBADI',
-                    [
-                      _field('Nama Lengkap', _nama,
-                          capital: TextCapitalization.words,
-                          onChanged: (_) => setState(() {})),
-                      _field('Username', _username, hint: '@username'),
-                      _fieldTanggal(),
-                    ],
-                  ),
+                  _seksi(Icons.person_outline_rounded, 'INFORMASI PRIBADI', [
+                    _field(
+                      'Nama Lengkap',
+                      _nama,
+                      capital: TextCapitalization.words,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    _field('Username', _username, hint: '@username'),
+                    _fieldTanggal(),
+                  ]),
                   const SizedBox(height: 14),
-                  _seksi(
-                    Icons.contact_phone_outlined,
-                    'KONTAK',
-                    [
-                      _field('Nomor WhatsApp', _hp,
-                          tipe: TextInputType.phone, hint: '+62 812-xxxx-xxxx'),
-                      _field('Email', _email,
-                          tipe: TextInputType.emailAddress),
-                    ],
-                  ),
+                  _seksi(Icons.contact_phone_outlined, 'KONTAK', [
+                    _field(
+                      'Nomor WhatsApp',
+                      _hp,
+                      tipe: TextInputType.phone,
+                      hint: '+62 812-xxxx-xxxx',
+                    ),
+                    _field('Email', _email, tipe: TextInputType.emailAddress),
+                  ]),
                   const SizedBox(height: 14),
                   _preferensi(),
                 ],
@@ -271,19 +306,27 @@ class _EditProfilePageState extends State<EditProfilePage> {
             child: Container(
               width: 36,
               height: 36,
-              decoration:
-                  const BoxDecoration(color: _tonal, shape: BoxShape.circle),
-              child: const Icon(Icons.arrow_back_rounded,
-                  color: _teksUtama, size: 20),
+              decoration: const BoxDecoration(
+                color: _tonal,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.arrow_back_rounded,
+                color: _teksUtama,
+                size: 20,
+              ),
             ),
           ),
           const Expanded(
-            child: Text('Edit Profil',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: _teksUtama)),
+            child: Text(
+              'Edit Profil',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: _teksUtama,
+              ),
+            ),
           ),
           const SizedBox(width: 36),
         ],
@@ -296,7 +339,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       children: [
         const SizedBox(height: 8),
         GestureDetector(
-          onTap: () => _toast('Ganti foto butuh package image_picker.'),
+          onTap: _pilihFoto,
           child: SizedBox(
             width: 108,
             height: 108,
@@ -310,7 +353,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     shape: BoxShape.circle,
                     border: Border.all(color: _biru, width: 3),
                   ),
-                  child: const Icon(Icons.person, size: 52, color: _biru),
+                  child: _fotoBytes != null
+                      ? ClipOval(
+                          child: Image.memory(
+                            _fotoBytes!,
+                            width: 100,
+                            height: 100,
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      : const Icon(Icons.person, size: 52, color: _biru),
                 ),
                 Positioned(
                   right: 0,
@@ -323,8 +375,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       shape: BoxShape.circle,
                       border: Border.all(color: _bg, width: 3),
                     ),
-                    child: const Icon(Icons.photo_camera_rounded,
-                        size: 17, color: Colors.white),
+                    child: const Icon(
+                      Icons.photo_camera_rounded,
+                      size: 17,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ],
@@ -332,16 +387,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ),
         ),
         const SizedBox(height: 10),
-        Text(nama,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: _teksUtama)),
+        Text(
+          nama,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: _teksUtama,
+          ),
+        ),
         const SizedBox(height: 2),
-        const Text('Ketuk ikon kamera untuk mengganti foto',
-            style: TextStyle(fontSize: 12, color: _teksKedua)),
+        const Text(
+          'Ketuk ikon kamera untuk mengganti foto',
+          style: TextStyle(fontSize: 12, color: _teksKedua),
+        ),
       ],
     );
   }
@@ -361,12 +421,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
             children: [
               Icon(ikon, size: 16, color: _biru),
               const SizedBox(width: 8),
-              Text(judul,
-                  style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.6,
-                      color: _teksKedua)),
+              Text(
+                judul,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
+                  color: _teksKedua,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -402,11 +465,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Widget _label(String teks) {
     return Padding(
       padding: const EdgeInsets.only(left: 2, bottom: 6),
-      child: Text(teks,
-          style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: _teksUtama)),
+      child: Text(
+        teks,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: _teksUtama,
+        ),
+      ),
     );
   }
 
@@ -448,8 +514,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           GestureDetector(
             onTap: _pilihTanggal,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               decoration: BoxDecoration(
                 color: _tonal,
                 borderRadius: BorderRadius.circular(12),
@@ -458,15 +523,20 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 children: [
                   Expanded(
                     child: Text(
-                        _lahir == null ? 'Pilih tanggal' : _tanggal(_lahir!),
-                        style: TextStyle(
-                            fontSize: 15,
-                            color: _lahir == null
-                                ? const Color(0xFFA0A0BC)
-                                : _teksUtama)),
+                      _lahir == null ? 'Pilih tanggal' : _tanggal(_lahir!),
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: _lahir == null
+                            ? const Color(0xFFA0A0BC)
+                            : _teksUtama,
+                      ),
+                    ),
                   ),
-                  const Icon(Icons.calendar_today_outlined,
-                      size: 18, color: _teksKedua),
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    size: 18,
+                    color: _teksKedua,
+                  ),
                 ],
               ),
             ),
@@ -492,24 +562,27 @@ class _EditProfilePageState extends State<EditProfilePage> {
               Icon(Icons.sports_esports_outlined, size: 16, color: _biru),
               SizedBox(width: 8),
               Expanded(
-                child: Text('PREFERENSI PERMAINAN',
-                    style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                        color: _teksKedua)),
+                child: Text(
+                  'PREFERENSI PERMAINAN',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: _teksKedua,
+                  ),
+                ),
               ),
-              Text('Pilih minimal 1',
-                  style: TextStyle(fontSize: 11.5, color: _teksKedua)),
+              Text(
+                'Pilih minimal 1',
+                style: TextStyle(fontSize: 11.5, color: _teksKedua),
+              ),
             ],
           ),
           const SizedBox(height: 14),
           Wrap(
             spacing: 10,
             runSpacing: 10,
-            children: [
-              for (final g in _daftarGame) _chipGame(g),
-            ],
+            children: [for (final g in _daftarGame) _chipGame(g)],
           ),
         ],
       ),
@@ -526,7 +599,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
           color: aktif ? const Color(0xFFE6E7FF) : _tonal,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-              color: aktif ? _biru : Colors.transparent, width: 1.5),
+            color: aktif ? _biru : Colors.transparent,
+            width: 1.5,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -535,11 +610,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
               const Icon(Icons.check_rounded, size: 16, color: _biru),
               const SizedBox(width: 6),
             ],
-            Text(g,
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: aktif ? _biru : _teksKedua)),
+            Text(
+              g,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: aktif ? _biru : _teksKedua,
+              ),
+            ),
           ],
         ),
       ),
@@ -564,18 +642,22 @@ class _EditProfilePageState extends State<EditProfilePage> {
             disabledBackgroundColor: const Color(0xFFB8B8E0),
             elevation: 0,
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14)),
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
           child: _menyimpan
               ? const SizedBox(
                   width: 22,
                   height: 22,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.white),
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
                 )
-              : const Text('Simpan Perubahan',
-                  style:
-                      TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              : const Text(
+                  'Simpan Perubahan',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
         ),
       ),
     );

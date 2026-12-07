@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../application/services/auth_session.dart';
@@ -8,6 +9,9 @@ import 'billiardz_pay_page.dart';
 import 'edit_profile_page.dart';
 import 'history_page.dart';
 import 'logout_page.dart';
+import 'stick_page.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Data lokal (belum ada kolomnya di API dosen). Hilang saat aplikasi ditutup.
 class _Lokal {
@@ -49,6 +53,7 @@ class _ProfilePageState extends State<ProfilePage> {
   static const int _hargaKupon = 500;
 
   Map<String, dynamic>? _user;
+  Uint8List? _fotoProfil;
   MembershipData? _member;
   int _totalMain = 0;
   int? _ranking;
@@ -57,7 +62,26 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    _muatFotoLokal();
+    _muatStick();
     _muat();
+  }
+
+  Future<void> _simpanFotoLokal(Uint8List foto) async {
+    final prefs = await SharedPreferences.getInstance();
+    final base64Foto = base64Encode(foto);
+    await prefs.setString('foto_profil', base64Foto);
+  }
+
+  Future<void> _muatFotoLokal() async {
+    final prefs = await SharedPreferences.getInstance();
+    final base64Foto = prefs.getString('foto_profil');
+
+    if (base64Foto != null && mounted) {
+      setState(() {
+        _fotoProfil = base64Decode(base64Foto);
+      });
+    }
   }
 
   List<Map<String, dynamic>> _daftar(dynamic data) {
@@ -98,8 +122,11 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final r = await _dio.get('/membership');
       final list = _daftar(r.data);
-      list.sort((a, b) => (int.tryParse('${b['poin']}') ?? 0)
-          .compareTo(int.tryParse('${a['poin']}') ?? 0));
+      list.sort(
+        (a, b) => (int.tryParse('${b['poin']}') ?? 0).compareTo(
+          int.tryParse('${a['poin']}') ?? 0,
+        ),
+      );
       final idx = list.indexWhere((m) => '${m['user_id']}' == '$uid');
       if (idx >= 0) ranking = idx + 1;
     } catch (_) {}
@@ -118,8 +145,12 @@ class _ProfilePageState extends State<ProfilePage> {
         if (tgl == null) continue;
         final jam = int.tryParse('${x['jam_mulai']}'.split(':').first) ?? 0;
         final dur = int.tryParse('${x['durasi_jam']}') ?? 1;
-        final selesai = DateTime(tgl.year, tgl.month, tgl.day, jam)
-            .add(Duration(hours: dur));
+        final selesai = DateTime(
+          tgl.year,
+          tgl.month,
+          tgl.day,
+          jam,
+        ).add(Duration(hours: dur));
         if (now.isAfter(selesai)) total++;
       }
     } catch (_) {}
@@ -170,7 +201,7 @@ class _ProfilePageState extends State<ProfilePage> {
   // AKSI
   // ------------------------------------------------------------
   Future<void> _editProfil() async {
-    await Navigator.of(context).push(
+    final hasil = await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => EditProfilePage(
           nama: _nama,
@@ -179,17 +210,28 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
+
+    debugPrint('HASIL EDIT PROFIL: ${hasil.runtimeType}');
+
+    if (hasil is Uint8List && mounted) {
+      setState(() {
+        _fotoProfil = hasil;
+      });
+
+      await _simpanFotoLokal(hasil);
+    }
+
     if (mounted) await _muat();
   }
 
   void _bukaAkun() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const AccountPage()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const AccountPage()));
   }
 
   void _gantiFoto() {
-    _toast('Ganti foto butuh package image_picker. Fitur ini belum dipasang.');
+    _editProfil();
   }
 
   Future<void> _tukarHadiah() async {
@@ -207,14 +249,17 @@ class _ProfilePageState extends State<ProfilePage> {
       builder: (ctx) => AlertDialog(
         title: const Text('Tukar Hadiah'),
         content: Text(
-            'Tukar $_hargaKupon poin dengan 1 kupon diskon? Sisa poin menjadi ${_angka(m.poin - _hargaKupon)}.'),
+          'Tukar $_hargaKupon poin dengan 1 kupon diskon? Sisa poin menjadi ${_angka(m.poin - _hargaKupon)}.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
           TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Tukar')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Tukar'),
+          ),
         ],
       ),
     );
@@ -229,9 +274,9 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _topUp() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const BilliardzPayPage()),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const BilliardzPayPage()));
     if (mounted) setState(() {});
   }
 
@@ -240,51 +285,38 @@ class _ProfilePageState extends State<ProfilePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Voucher Saya'),
-        content: Text(_kupon > 0
-            ? 'Kamu punya $_kupon kupon yang bisa ditukar dari poin. Tukar lewat tombol "Tukar Hadiah", lalu pakai saat booking.'
-            : 'Belum ada kupon. Kumpulkan minimal $_hargaKupon poin dari booking.'),
+        content: Text(
+          _kupon > 0
+              ? 'Kamu punya $_kupon kupon yang bisa ditukar dari poin. Tukar lewat tombol "Tukar Hadiah", lalu pakai saat booking.'
+              : 'Belum ada kupon. Kumpulkan minimal $_hargaKupon poin dari booking.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Tutup'),
+          ),
         ],
       ),
     );
   }
 
+  Future<void> _muatStick() async {
+    final prefs = await SharedPreferences.getInstance();
+    final nama = prefs.getString('stick_nama') ?? '';
+    if (!mounted) return;
+    setState(() => _Lokal.stick = nama);
+  }
+
   Future<void> _ubahGear() async {
-    final c = TextEditingController(text: _Lokal.stick);
-    final simpan = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Stick Pribadi'),
-        content: TextField(
-          controller: c,
-          decoration:
-              const InputDecoration(hintText: 'Contoh: Predator Revo 12.4mm'),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Simpan')),
-        ],
-      ),
-    );
-    final teks = c.text.trim();
-    c.dispose();
-    if (simpan == true) {
-      setState(() => _Lokal.stick = teks);
-      _toast('Perlengkapan disimpan');
-    }
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const StickPage()));
+    await _muatStick();
   }
 
   void _bukaRiwayat() {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => HistoryPage(notifier: widget.notifier),
-      ),
+      MaterialPageRoute(builder: (_) => HistoryPage(notifier: widget.notifier)),
     );
   }
 
@@ -302,11 +334,14 @@ class _ProfilePageState extends State<ProfilePage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(judul,
-                  style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: _teksUtama)),
+              Text(
+                judul,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: _teksUtama,
+                ),
+              ),
               const SizedBox(height: 10),
               for (final b in baris)
                 Padding(
@@ -317,9 +352,14 @@ class _ProfilePageState extends State<ProfilePage> {
                       const Icon(Icons.circle, size: 7, color: _biru),
                       const SizedBox(width: 10),
                       Expanded(
-                          child: Text(b,
-                              style: const TextStyle(
-                                  fontSize: 13.5, color: _teksUtama))),
+                        child: Text(
+                          b,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: _teksUtama,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -331,16 +371,16 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _turnamen() => _infoSheet('Turnamen & Sparring Saya', const [
-        'Belum ada turnamen yang kamu ikuti.',
-        'Turnamen 8-Ball Weekend dibuka tiap Sabtu 19:00 WIB.',
-        'Sparring partner bisa dicari lewat Floor Manager.',
-      ]);
+    'Belum ada turnamen yang kamu ikuti.',
+    'Turnamen 8-Ball Weekend dibuka tiap Sabtu 19:00 WIB.',
+    'Sparring partner bisa dicari lewat Floor Manager.',
+  ]);
 
   void _komunitas() => _infoSheet('Teman & Komunitas Billiard', const [
-        'Belum ada teman yang ditambahkan.',
-        'Gabung komunitas Billiardz Senayan lewat Floor Manager.',
-        'Undang temanmu main bareng saat booking.',
-      ]);
+    'Belum ada teman yang ditambahkan.',
+    'Gabung komunitas Billiardz Senayan lewat Floor Manager.',
+    'Undang temanmu main bareng saat booking.',
+  ]);
 
   void _bahasa() {
     showModalBottomSheet<void>(
@@ -356,11 +396,14 @@ class _ProfilePageState extends State<ProfilePage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Bahasa & Tampilan',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: _teksUtama)),
+              const Text(
+                'Bahasa & Tampilan',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: _teksUtama,
+                ),
+              ),
               for (final b in const ['Indonesia', 'English'])
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -382,9 +425,9 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _keluar() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const LogoutPage()),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const LogoutPage()));
   }
 
   // ============================================================
@@ -425,22 +468,41 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 18),
                     _judul('AKTIVITAS & KOMUNITAS'),
                     _grup([
-                      _menu(Icons.history_rounded, 'Riwayat Booking & Invoice',
-                          null, _bukaRiwayat),
-                      _menu(Icons.emoji_events_outlined,
-                          'Turnamen & Sparring Saya',
-                          'Lihat aktivitas turnamen', _turnamen),
-                      _menu(Icons.groups_rounded, 'Teman & Komunitas Billiard',
-                          null, _komunitas),
+                      _menu(
+                        Icons.history_rounded,
+                        'Riwayat Booking & Invoice',
+                        null,
+                        _bukaRiwayat,
+                      ),
+                      _menu(
+                        Icons.emoji_events_outlined,
+                        'Turnamen & Sparring Saya',
+                        'Lihat aktivitas turnamen',
+                        _turnamen,
+                      ),
+                      _menu(
+                        Icons.groups_rounded,
+                        'Teman & Komunitas Billiard',
+                        null,
+                        _komunitas,
+                      ),
                     ]),
                     const SizedBox(height: 18),
                     _judul('KEAMANAN & AKUN'),
                     _grup([
-                      _menu(Icons.translate_rounded, 'Bahasa & Tampilan',
-                          _Lokal.bahasa, _bahasa),
-                      _menu(Icons.logout_rounded, 'Keluar',
-                          'Akhiri sesi akun ini', _keluar,
-                          warna: const Color(0xFFDC2626)),
+                      _menu(
+                        Icons.translate_rounded,
+                        'Bahasa & Tampilan',
+                        _Lokal.bahasa,
+                        _bahasa,
+                      ),
+                      _menu(
+                        Icons.logout_rounded,
+                        'Keluar',
+                        'Akhiri sesi akun ini',
+                        _keluar,
+                        warna: const Color(0xFFDC2626),
+                      ),
                     ]),
                   ],
                 ),
@@ -462,29 +524,40 @@ class _ProfilePageState extends State<ProfilePage> {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-                color: _biru, borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.sports_bar_rounded,
-                color: Colors.white, size: 22),
+              color: _biru,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.sports_bar_rounded,
+              color: Colors.white,
+              size: 22,
+            ),
           ),
           const SizedBox(width: 10),
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Billiardz',
-                    style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: _teksUtama)),
+                Text(
+                  'Billiardz',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: _teksUtama,
+                  ),
+                ),
                 Row(
                   children: [
                     Icon(Icons.circle, size: 8, color: _teksKedua),
                     SizedBox(width: 4),
-                    Text('ARENA LOUNGE • LIVE',
-                        style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: _teksKedua)),
+                    Text(
+                      'ARENA LOUNGE • LIVE',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: _teksKedua,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -492,8 +565,10 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           IconButton(
             onPressed: () => _toast('Belum ada notifikasi baru'),
-            icon: const Icon(Icons.notifications_none_rounded,
-                color: _teksUtama),
+            icon: const Icon(
+              Icons.notifications_none_rounded,
+              color: _teksUtama,
+            ),
           ),
           GestureDetector(
             onTap: _bukaAkun,
@@ -533,9 +608,19 @@ class _ProfilePageState extends State<ProfilePage> {
                         width: 86,
                         height: 86,
                         decoration: const BoxDecoration(
-                            color: _putih, shape: BoxShape.circle),
-                        child:
-                            const Icon(Icons.person, size: 44, color: _biru),
+                          color: _putih,
+                          shape: BoxShape.circle,
+                        ),
+                        child: _fotoProfil != null
+                            ? ClipOval(
+                                child: Image.memory(
+                                  _fotoProfil!,
+                                  width: 86,
+                                  height: 86,
+                                  fit: BoxFit.cover,
+                                ),
+                              )
+                            : const Icon(Icons.person, size: 44, color: _biru),
                       ),
                       Positioned(
                         right: 0,
@@ -548,8 +633,11 @@ class _ProfilePageState extends State<ProfilePage> {
                             shape: BoxShape.circle,
                             border: Border.all(color: _kartu, width: 2),
                           ),
-                          child: const Icon(Icons.photo_camera_rounded,
-                              size: 16, color: Colors.white),
+                          child: const Icon(
+                            Icons.photo_camera_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ],
@@ -560,8 +648,10 @@ class _ProfilePageState extends State<ProfilePage> {
               GestureDetector(
                 onTap: _editProfil,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 11,
+                  ),
                   decoration: BoxDecoration(
                     color: _putih,
                     borderRadius: BorderRadius.circular(999),
@@ -571,9 +661,10 @@ class _ProfilePageState extends State<ProfilePage> {
                     children: [
                       Icon(Icons.edit_rounded, size: 16, color: _teksUtama),
                       SizedBox(width: 6),
-                      Text('Edit Profil',
-                          style:
-                              TextStyle(fontSize: 13.5, color: _teksUtama)),
+                      Text(
+                        'Edit Profil',
+                        style: TextStyle(fontSize: 13.5, color: _teksUtama),
+                      ),
                     ],
                   ),
                 ),
@@ -584,31 +675,42 @@ class _ProfilePageState extends State<ProfilePage> {
           Row(
             children: [
               Flexible(
-                child: Text(_nama,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                        color: _teksUtama)),
+                child: Text(
+                  _nama,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                    color: _teksUtama,
+                  ),
+                ),
               ),
               const SizedBox(width: 10),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFDCDDFB),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Text(_labelMember,
-                    style: const TextStyle(
-                        fontSize: 11.5, color: Color(0xFF1C2270))),
+                child: Text(
+                  _labelMember,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: Color(0xFF1C2270),
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(login ? 'Sesi Aktif' : 'Belum login',
-              style: const TextStyle(fontSize: 13.5, color: _teksKedua)),
+          Text(
+            login ? 'Sesi Aktif' : 'Belum login',
+            style: const TextStyle(fontSize: 13.5, color: _teksKedua),
+          ),
           const SizedBox(height: 16),
           GestureDetector(
             onTap: _tukarHadiah,
@@ -624,21 +726,28 @@ class _ProfilePageState extends State<ProfilePage> {
                     width: 36,
                     height: 36,
                     decoration: const BoxDecoration(
-                        color: _biru, shape: BoxShape.circle),
-                    child: const Icon(Icons.star_rounded,
-                        size: 20, color: Colors.white),
+                      color: _biru,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.star_rounded,
+                      size: 20,
+                      color: Colors.white,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                        _loading
-                            ? 'Billiardz Points'
-                            : 'Billiardz Points  •  ${_angka(_poin)}',
-                        style: const TextStyle(
-                            fontSize: 14, color: _teksUtama)),
+                      _loading
+                          ? 'Billiardz Points'
+                          : 'Billiardz Points  •  ${_angka(_poin)}',
+                      style: const TextStyle(fontSize: 14, color: _teksUtama),
+                    ),
                   ),
-                  const Text('Tukar Hadiah ›',
-                      style: TextStyle(fontSize: 12, color: _biru)),
+                  const Text(
+                    'Tukar Hadiah ›',
+                    style: TextStyle(fontSize: 12, color: _biru),
+                  ),
                 ],
               ),
             ),
@@ -661,19 +770,27 @@ class _ProfilePageState extends State<ProfilePage> {
           const Row(
             children: [
               Expanded(
-                child: Text('BILLIARDZ PAY',
-                    style: TextStyle(
-                        fontSize: 10.5,
-                        letterSpacing: 0.4,
-                        color: _teksKedua)),
+                child: Text(
+                  'BILLIARDZ PAY',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    letterSpacing: 0.4,
+                    color: _teksKedua,
+                  ),
+                ),
               ),
-              Icon(Icons.account_balance_wallet_outlined,
-                  size: 18, color: _biru),
+              Icon(
+                Icons.account_balance_wallet_outlined,
+                size: 18,
+                color: _biru,
+              ),
             ],
           ),
           const SizedBox(height: 18),
-          Text(_Lokal.saldo == 0 ? 'Saldo' : 'Rp ${_angka(_Lokal.saldo)}',
-              style: const TextStyle(fontSize: 20, color: _teksUtama)),
+          Text(
+            _Lokal.saldo == 0 ? 'Saldo' : 'Rp ${_angka(_Lokal.saldo)}',
+            style: const TextStyle(fontSize: 20, color: _teksUtama),
+          ),
           const SizedBox(height: 16),
           _tombolBiru('Top Up', Icons.add_circle_outline, _topUp),
         ],
@@ -694,19 +811,23 @@ class _ProfilePageState extends State<ProfilePage> {
           const Row(
             children: [
               Expanded(
-                child: Text('VOUCHER SAYA',
-                    style: TextStyle(
-                        fontSize: 10.5,
-                        letterSpacing: 0.4,
-                        color: _teksKedua)),
+                child: Text(
+                  'VOUCHER SAYA',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    letterSpacing: 0.4,
+                    color: _teksKedua,
+                  ),
+                ),
               ),
-              Icon(Icons.confirmation_number_outlined,
-                  size: 18, color: _biru),
+              Icon(Icons.confirmation_number_outlined, size: 18, color: _biru),
             ],
           ),
           const SizedBox(height: 18),
-          Text(_kupon == 0 ? 'Voucher' : '$_kupon Kupon',
-              style: const TextStyle(fontSize: 20, color: _teksUtama)),
+          Text(
+            _kupon == 0 ? 'Voucher' : '$_kupon Kupon',
+            style: const TextStyle(fontSize: 20, color: _teksUtama),
+          ),
           const SizedBox(height: 16),
           _tombolBiru('Gunakan', null, _gunakanVoucher),
         ],
@@ -724,8 +845,9 @@ class _ProfilePageState extends State<ProfilePage> {
           backgroundColor: _biru,
           foregroundColor: Colors.white,
           elevation: 0,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -734,9 +856,10 @@ class _ProfilePageState extends State<ProfilePage> {
               Icon(ikon, size: 16),
               const SizedBox(width: 6),
             ],
-            Text(teks,
-                style: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w700)),
+            Text(
+              teks,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
           ],
         ),
       ),
@@ -746,9 +869,14 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _judul(String teks) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-      child: Text(teks,
-          style: const TextStyle(
-              fontSize: 11.5, letterSpacing: 0.5, color: _teksKedua)),
+      child: Text(
+        teks,
+        style: const TextStyle(
+          fontSize: 11.5,
+          letterSpacing: 0.5,
+          color: _teksKedua,
+        ),
+      ),
     );
   }
 
@@ -757,15 +885,20 @@ class _ProfilePageState extends State<ProfilePage> {
       return Expanded(
         child: Column(
           children: [
-            Text(nilai,
-                style: const TextStyle(
-                    fontSize: 22,
-                    color: _teksUtama,
-                    fontWeight: FontWeight.w500)),
+            Text(
+              nilai,
+              style: const TextStyle(
+                fontSize: 22,
+                color: _teksUtama,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
             const SizedBox(height: 8),
-            Text(label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 10.5, color: _teksKedua)),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 10.5, color: _teksKedua),
+            ),
           ],
         ),
       );
@@ -807,17 +940,24 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           Row(
             children: [
-              const Icon(Icons.sports_gymnastics_rounded,
-                  size: 20, color: _biru),
+              const Icon(
+                Icons.sports_gymnastics_rounded,
+                size: 20,
+                color: _biru,
+              ),
               const SizedBox(width: 12),
               const Expanded(
-                child: Text('Perlengkapan Billiard',
-                    style: TextStyle(fontSize: 16, color: _teksUtama)),
+                child: Text(
+                  'Perlengkapan Billiard',
+                  style: TextStyle(fontSize: 16, color: _teksUtama),
+                ),
               ),
               GestureDetector(
                 onTap: _ubahGear,
-                child: const Text('Ubah Gear',
-                    style: TextStyle(fontSize: 13.5, color: _biru)),
+                child: const Text(
+                  'Ubah Gear',
+                  style: TextStyle(fontSize: 13.5, color: _biru),
+                ),
               ),
             ],
           ),
@@ -836,26 +976,34 @@ class _ProfilePageState extends State<ProfilePage> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                        color: _putih,
-                        borderRadius: BorderRadius.circular(12)),
-                    child: const Icon(Icons.straighten_rounded,
-                        color: _biru, size: 22),
+                      color: _putih,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.straighten_rounded,
+                      color: _biru,
+                      size: 22,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Stick Pribadi',
-                            style:
-                                TextStyle(fontSize: 15, color: _teksUtama)),
+                        const Text(
+                          'Stick Pribadi',
+                          style: TextStyle(fontSize: 15, color: _teksUtama),
+                        ),
                         const SizedBox(height: 2),
                         Text(
-                            _Lokal.stick.isEmpty
-                                ? 'Belum ada data perlengkapan'
-                                : _Lokal.stick,
-                            style: const TextStyle(
-                                fontSize: 12, color: _teksKedua)),
+                          _Lokal.stick.isEmpty
+                              ? 'Belum ada data perlengkapan'
+                              : _Lokal.stick,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: _teksKedua,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -885,8 +1033,13 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _menu(IconData ikon, String judul, String? sub, VoidCallback onTap,
-      {Color warna = _biru}) {
+  Widget _menu(
+    IconData ikon,
+    String judul,
+    String? sub,
+    VoidCallback onTap, {
+    Color warna = _biru,
+  }) {
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -897,7 +1050,9 @@ class _ProfilePageState extends State<ProfilePage> {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                  color: _putih, borderRadius: BorderRadius.circular(12)),
+                color: _putih,
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Icon(ikon, color: warna, size: 22),
             ),
             const SizedBox(width: 14),
@@ -905,15 +1060,19 @@ class _ProfilePageState extends State<ProfilePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(judul,
-                      style: TextStyle(
-                          fontSize: 15,
-                          color: warna == _biru ? _teksUtama : warna)),
+                  Text(
+                    judul,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: warna == _biru ? _teksUtama : warna,
+                    ),
+                  ),
                   if (sub != null) ...[
                     const SizedBox(height: 2),
-                    Text(sub,
-                        style: const TextStyle(
-                            fontSize: 12, color: _teksKedua)),
+                    Text(
+                      sub,
+                      style: const TextStyle(fontSize: 12, color: _teksKedua),
+                    ),
                   ],
                 ],
               ),
