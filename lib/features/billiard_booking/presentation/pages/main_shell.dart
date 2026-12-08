@@ -1,17 +1,12 @@
 import 'package:flutter/material.dart';
 import '../providers/booking_notifier.dart';
+import 'billiardz_logo.dart';
 import 'home_page.dart';
 import 'booking_page.dart';
 import 'membership_page.dart';
 import 'history_page.dart';
 import 'profile_page.dart';
-
-class _NavItem {
-  final String label;
-  final IconData ikon;
-  final IconData ikonAktif;
-  const _NavItem(this.label, this.ikon, this.ikonAktif);
-}
+import 'notification_page.dart';
 
 class MainShell extends StatefulWidget {
   /// 0 = Home, 1 = Booking, 2 = Member, 3 = Riwayat, 4 = Profil
@@ -24,19 +19,9 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   static const Color _primary = Color(0xFF0A14E6);
-  static const Color _teksNonaktif = Color(0xFF3A3A4A);
-  static const Color _garis = Color(0xFFE9E7F5);
 
-  static const List<_NavItem> _menu = [
-    _NavItem('Home', Icons.home_outlined, Icons.home_rounded),
-    _NavItem('Booking', Icons.table_restaurant_outlined,
-        Icons.table_restaurant_rounded),
-    _NavItem('Member', Icons.stars_outlined, Icons.stars_rounded),
-    _NavItem('Riwayat', Icons.receipt_long_outlined,
-        Icons.receipt_long_rounded),
-    _NavItem('Profil', Icons.account_circle_outlined,
-        Icons.account_circle_rounded),
-  ];
+  // Warna ikon dan tulisan menu bawah yang tidak aktif.
+  static const Color _menuTidakAktif = Color(0xFF14142B);
 
   late int _index;
   final BookingNotifier _notifier = BookingNotifier();
@@ -54,6 +39,13 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _pindah(int i) => setState(() => _index = i);
+
+  /// Buka halaman notifikasi (dipanggil dari lonceng di header).
+  void _bukaNotifikasi() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const NotificationPage()),
+    );
+  }
 
   Widget _halaman() {
     switch (_index) {
@@ -81,21 +73,15 @@ class _MainShellState extends State<MainShell> {
       surfaceTintColor: Colors.white,
       elevation: 0,
       titleSpacing: 16,
-      title: const Row(
-        children: [
-          Icon(Icons.sports_bar_rounded, color: _primary, size: 22),
-          SizedBox(width: 8),
-          Text('BILLIARDZ',
-              style: TextStyle(
-                  color: _primary,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.5)),
-        ],
+      title: const BilliardzLogo(
+        ukuran: 34,
+        tampilNama: true,
+        horizontal: true,
+        warnaNama: _primary,
       ),
       actions: [
         IconButton(
-          onPressed: () {},
+          onPressed: _bukaNotifikasi,
           icon: const Icon(Icons.notifications_none_rounded,
               color: Color(0xFF14142B)),
         ),
@@ -115,21 +101,42 @@ class _MainShellState extends State<MainShell> {
   }
 
   // ------------------------------------------------------------
-  // NAVBAR BAWAH
+  // MENU BAWAH (NAVBAR)
+  // Dibuat manual supaya warna ikon dan tulisan selalu terlihat,
+  // tidak ikut berubah oleh tema aplikasi.
   // ------------------------------------------------------------
-  Widget _navbar() {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: _garis)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Row(
+
+  /// Satu menu: ikon di atas, tulisan di bawah.
+  /// Menu yang sedang dipilih berwarna biru dan tulisannya lebih tebal.
+  Widget _itemMenu({
+    required int nomor,
+    required IconData ikon,
+    required IconData ikonAktif,
+    required String label,
+  }) {
+    final aktif = _index == nomor;
+    final warna = aktif ? _primary : _menuTidakAktif;
+
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _pindah(nomor),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              for (int i = 0; i < _menu.length; i++) _itemNav(i),
+              Icon(aktif ? ikonAktif : ikon, size: 26, color: warna),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  color: warna,
+                  fontSize: 11.5,
+                  fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
             ],
           ),
         ),
@@ -137,32 +144,57 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _itemNav(int i) {
-    final item = _menu[i];
-    final aktif = _index == i;
-    final warna = aktif ? _primary : _teksNonaktif;
-
-    return Expanded(
-      child: InkWell(
-        onTap: () => _pindah(i),
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(aktif ? item.ikonAktif : item.ikon, color: warna, size: 26),
-            const SizedBox(height: 4),
-            Text(
-              item.label,
-              maxLines: 1,
-              style: TextStyle(
-                color: warna,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
+  Widget _navbar() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(top: BorderSide(color: Color(0xFFE3E7F2))),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, -3),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+          child: Row(
+            children: [
+              _itemMenu(
+                nomor: 0,
+                ikon: Icons.home_outlined,
+                ikonAktif: Icons.home,
+                label: 'Home',
               ),
-            ),
-          ],
+              _itemMenu(
+                nomor: 1,
+                ikon: Icons.table_restaurant_outlined,
+                ikonAktif: Icons.table_restaurant,
+                label: 'Booking',
+              ),
+              _itemMenu(
+                nomor: 2,
+                ikon: Icons.stars_outlined,
+                ikonAktif: Icons.stars,
+                label: 'Member',
+              ),
+              _itemMenu(
+                nomor: 3,
+                ikon: Icons.receipt_long_outlined,
+                ikonAktif: Icons.receipt_long,
+                label: 'Riwayat',
+              ),
+              _itemMenu(
+                nomor: 4,
+                ikon: Icons.account_circle_outlined,
+                ikonAktif: Icons.account_circle,
+                label: 'Profil',
+              ),
+            ],
+          ),
         ),
       ),
     );

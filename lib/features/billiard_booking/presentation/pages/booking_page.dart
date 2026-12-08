@@ -1796,7 +1796,7 @@ class _BookingPageState extends State<BookingPage> {
     );
   }
 
-  Widget _buildBarisTambahan({
+   Widget _buildBarisTambahan({
     required bool dicentang,
     required ValueChanged<bool?> onUbah,
     required String judul,
@@ -1816,13 +1816,22 @@ class _BookingPageState extends State<BookingPage> {
         ),
         child: Row(
           children: [
-            Checkbox(
-              value: dicentang,
-              onChanged: onUbah,
-              activeColor: _biru,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: dicentang ? _biru : Colors.white,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: dicentang ? _biru : const Color(0xFFCBD5E1),
+                  width: 1.5,
+                ),
+              ),
+              child: dicentang
+                  ? const Icon(Icons.check, size: 15, color: Colors.white)
+                  : null,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1856,7 +1865,7 @@ class _BookingPageState extends State<BookingPage> {
       ),
     );
   }
-
+  
   Widget _buildKebijakan() {
     return Container(
       padding: const EdgeInsets.all(12),

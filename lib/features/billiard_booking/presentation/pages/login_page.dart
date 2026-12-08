@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../application/services/auth_service.dart';
-import '../../application/services/auth_session.dart';
-import 'home_page.dart';
-import 'register_page.dart';
+import 'billiardz_logo.dart';
 import 'main_shell.dart';
+import 'register_page.dart';
+import '../../application/services/auth_session.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -29,6 +29,7 @@ class _LoginPageState extends State<LoginPage> {
   static const Color _textSecondary = Color(0xFF5D6475);
   static const Color _borderLight = Color(0xFFE3E7F2);
 
+  // Gaya teks di dalam kolom isian (warna gelap, tidak ikut tema).
   static const TextStyle _gayaTeks = TextStyle(
     color: _textPrimary,
     fontSize: 14,
@@ -48,16 +49,16 @@ class _LoginPageState extends State<LoginPage> {
     final emailAtauHp = _emailCtrl.text.trim();
     final sandi = _sandiCtrl.text;
 
+    // 1. Pastikan semua kolom terisi.
     if (emailAtauHp.isEmpty || sandi.isEmpty) {
-      _tampilkanDialog(
-          'Login Gagal', 'Email/No. WhatsApp dan kata sandi wajib diisi.');
+      _tampilkanDialog('Login Gagal', 'Email/No. WhatsApp dan kata sandi wajib diisi.');
       return;
     }
 
     setState(() => _sedangProses = true);
 
     try {
-      // AuthService milikmu: mengembalikan Map data user
+      // 2. Kirim ke API lewat AuthService.
       final user = await _authService.login(
         emailAtauHp: emailAtauHp,
         password: sandi,
@@ -65,20 +66,23 @@ class _LoginPageState extends State<LoginPage> {
 
       if (!mounted) return;
 
-      final nama =
-          _ambilTeks(user, ['nama_lengkap', 'name', 'nama', 'username']);
+      // 3. Simpan data user supaya Profil, Edit Profil, Booking, dan
+      //    Pembayaran bisa memakainya.
+      final nama = _ambilTeks(user, ['nama_lengkap', 'name', 'nama', 'username']);
+      final email = _ambilTeks(user, ['email']);
 
-      // Simpan user yang login supaya booking & membership memakai id ini
-      AuthSession.set(
-        id: int.tryParse('${user['id']}') ?? 0,
-        namaLengkap: nama.isEmpty ? 'Member' : nama,
-        emailUser: _ambilTeks(user, ['email']),
-        roleUser: _ambilTeks(user, ['role']),
-      );
+      AuthSession.userId = int.tryParse('${user['id']}');
+      AuthSession.nama = nama.isEmpty ? null : nama;
+      AuthSession.email = email.isNotEmpty
+          ? email
+          : (emailAtauHp.contains('@') ? emailAtauHp : null);
 
-        Navigator.pushReplacement(
+      // 4. Pindah ke MainShell (berisi header, navbar bawah, dan tab Home).
+      Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const MainShell(initialIndex: 0)),
+        MaterialPageRoute(
+          builder: (_) => const MainShell(),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -226,26 +230,7 @@ class _LoginPageState extends State<LoginPage> {
             children: [
               const SizedBox(height: 12),
               // Logo
-              Container(
-                width: 56,
-                height: 56,
-                decoration: const BoxDecoration(
-                  color: _brandBlue,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.sports_bar_rounded,
-                    color: Colors.white, size: 28),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'BILLIARDZ',
-                style: TextStyle(
-                  color: _textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.6,
-                ),
-              ),
+              const BilliardzLogo(ukuran: 88, tampilNama: true),
               const SizedBox(height: 20),
               const Text(
                 'Selamat Datang Kembali!',
@@ -305,14 +290,12 @@ class _LoginPageState extends State<LoginPage> {
                         Icons.lock_outline,
                         ikonKanan: IconButton(
                           icon: Icon(
-                            _sembunyikanSandi
-                                ? Icons.visibility_off
-                                : Icons.visibility,
+                            _sembunyikanSandi ? Icons.visibility_off : Icons.visibility,
                             size: 20,
+                            color: _textSecondary,
                           ),
                           onPressed: () {
-                            setState(
-                                () => _sembunyikanSandi = !_sembunyikanSandi);
+                            setState(() => _sembunyikanSandi = !_sembunyikanSandi);
                           },
                         ),
                       ),
@@ -330,16 +313,16 @@ class _LoginPageState extends State<LoginPage> {
                                 setState(() => _ingatSaya = nilai ?? false);
                               },
                             ),
-                            const Text('Ingat Saya',
-                                style: TextStyle(fontSize: 12.5)),
+                            const Text(
+                              'Ingat Saya',
+                              style: TextStyle(fontSize: 12.5, color: _textPrimary),
+                            ),
                           ],
                         ),
                         GestureDetector(
                           onTap: () {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text(
-                                      'Fitur lupa kata sandi belum tersedia')),
+                              const SnackBar(content: Text('Fitur lupa kata sandi belum tersedia')),
                             );
                           },
                           child: const Text(

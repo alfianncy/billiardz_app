@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../application/services/auth_session.dart';
 import '../../application/services/wallet_store.dart';
+import 'topup_payment_page.dart';
 
 class _Tx {
   final String judul;
@@ -165,16 +166,22 @@ class _BilliardzPayPageState extends State<BilliardzPayPage> {
   // ------------------------------------------------------------
   // AKSI
   // ------------------------------------------------------------
-  void _topUp() {
+    Future<void> _topUp() async {
     final n = _dipilih;
+    final hasil = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => TopupPaymentPage(nominal: n, idPay: _idPay),
+      ),
+    );
+    if (hasil == null || !mounted) return;
+
     setState(() {
       WalletStore.saldo += n;
-      _topUpLokal.add(_Tx('Top Up Billiardz Pay', n, DateTime.now(), true,
-          Icons.add_card_rounded));
+      _topUpLokal.add(_Tx(
+          hasil, n, DateTime.now(), true, Icons.add_card_rounded));
     });
     _toast('Saldo bertambah ${_rupiah(n)}');
   }
-
   void _salinId() {
     Clipboard.setData(ClipboardData(text: _idPay));
     _toast('ID Billiardz Pay disalin');

@@ -582,7 +582,9 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     // Halaman ini hanya "isi" tab Home. Header atas dan menu bawah
     // sudah disediakan oleh MainShell, jadi tidak dibuat lagi di sini.
-    return Container(
+    // Material dipasang di sini supaya TextField pencarian selalu punya
+    // induk Material, walaupun MainShell berubah.
+    return Material(
       color: _bgPage,
       child: Column(
         children: [
@@ -621,7 +623,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ---------- Kartu outlet ----------
+    // ---------- Kartu outlet ----------
   Widget _buildKartuOutlet() {
     final semua = _semuaMeja;
     final total = semua.length;
@@ -642,51 +644,16 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          const Row(
             children: [
-              const Row(
-                children: [
-                  Icon(Icons.storefront_outlined, size: 14, color: _biru),
-                  SizedBox(width: 6),
-                  Text(
-                    'OUTLET AKTIF',
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                      color: _biru,
-                    ),
-                  ),
-                ],
-              ),
-              GestureDetector(
-                onTap: _muatMeja,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Row(
-                    children: [
-                      Text(
-                        'Ganti Cabang',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: _teksUtama,
-                        ),
-                      ),
-                      Icon(
-                        Icons.keyboard_arrow_down,
-                        size: 14,
-                        color: _teksUtama,
-                      ),
-                    ],
-                  ),
+              Icon(Icons.storefront_outlined, size: 14, color: _biru),
+              SizedBox(width: 6),
+              Text(
+                'OUTLET AKTIF',
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                  color: _biru,
                 ),
               ),
             ],

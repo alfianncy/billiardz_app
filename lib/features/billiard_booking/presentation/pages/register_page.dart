@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../application/services/auth_service.dart';
+import 'billiardz_logo.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -165,14 +166,7 @@ class _RegisterPageState extends State<RegisterPage> {
           icon: const Icon(Icons.arrow_back, color: _textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'BILLIARDZ',
-          style: TextStyle(
-            color: _textPrimary,
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
+        title: const BilliardzLogo(ukuran: 32, tampilNama: true, horizontal: true),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -254,6 +248,7 @@ class _RegisterPageState extends State<RegisterPage> {
                           icon: Icon(
                             _sembunyikanSandi ? Icons.visibility_off : Icons.visibility,
                             size: 20,
+                            color: _textSecondary,
                           ),
                           onPressed: () {
                             setState(() => _sembunyikanSandi = !_sembunyikanSandi);
